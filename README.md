@@ -1,6 +1,6 @@
 # A Survey of LLM Fine-Tuning Approaches
 
-> An end-to-end, reproducible research repository that implements, compares, and evaluates 4 types consist of modern fine-tuning, preference-optimization, reward-modeling, and reinforcement-learning algorithms for Large Language Models — all built on a single `google/gemma-3-270m` backbone and driven from YAML configs.
+> An end-to-end, reproducible research repository that implements, compares, and evaluates 4 core post-training approaches — supervised fine-tuning (SFT), direct preference optimization (DPO), reward modeling, and group relative policy optimization (GRPO) — for Large Language Models, all built on a single `google/gemma-3-270m` backbone and driven from YAML configs.
 
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
 [![PyTorch](https://img.shields.io/badge/pytorch-2.10%2B-ee4c2c.svg)](https://pytorch.org/)
@@ -13,67 +13,80 @@
 
 ## Abstract
 
-This repository is a research-grade empirical survey of modern post-training techniques for Large Language Models. It implements, compares, and evaluates **four families of fine-tuning algorithms** — supervised fine-tuning, preference optimization, reward modelling, and online reinforcement learning — together with parameter-efficient fine-tuning (PEFT), knowledge distillation, and meta-learning variants. All experiments are conducted on a single small backbone (`google/gemma-3-270m`) driven entirely by YAML configuration files, so the only difference between two experiments is a single, version-controlled configuration file. The work is positioned as a **reproducible systems study of the LLM post-training landscape**: rather than proposing a new algorithm, it characterises the mechanics, training-time metrics, and post-hoc evaluation behaviour of each family under a fixed data pipeline and a fixed evaluation protocol. The repository contributes (i) a unified, thin-wrapper implementation across `transformers`, `trl`, and `peft`, (ii) a comprehensive methodological reference that documents the mathematical objectives and training dynamics of each method, (iii) a consistent evaluation protocol using BLEU, ROUGE-L, Exact Match, and diagnostic length statistics, and (iv) a fully reproducible pipeline with pinned dependencies, seed control, YAML-driven orchestration, and version-detection guards for TRL's breaking renames. The central aim is to make the post-training design space legible and comparable, so that future work can build on a documented, reproducible baseline instead of ad-hoc implementations.
+This repository is a research-grade empirical survey of four core post-training approaches for Large Language Models: **Supervised Fine-Tuning (SFT)**, **Direct Preference Optimization (DPO)**, **Reward Modeling**, and **Group Relative Policy Optimization (GRPO)**. All experiments are conducted on a single small backbone (`google/gemma-3-270m`) driven entirely by YAML configuration files and executed through four dedicated training entry points, followed by a unified evaluation entry point. The only difference between two experiments is a single, version control configuration file. The work is positioned as a **reproducible systems study of the LLM post-training landscape**: rather than proposing a new algorithm, it characterises the mechanics, mathematical objectives, training-time metrics, and post-hoc evaluation behaviour of each approach under a fixed data pipeline and a fixed evaluation protocol. This repository makes four main contributions:
+- A unified wrapper: A lightweight, consistent interface built across transformers, trl, and peft.
+- A methodological reference: Detailed documentation covering the math and training dynamics behind SFT, LoRA/QLoRA, DPO, Reward Modeling, and GRPO.
+- A standardized evaluation protocol: Consistent benchmarking using BLEU, ROUGE-L, Exact Match, and diagnostic length statistics.
+- A reproducible pipeline: End-to-end reproducibility through pinned dependencies, seed control, YAML-driven orchestration, and version-detection guards to handle breaking renames in TRL.
 
-**Keywords:** LLM fine-tuning, supervised fine-tuning, LoRA, QLoRA, DPO, ORPO, KTO, IPO, CPO, reward modelling, GRPO, RLOO, knowledge distillation, meta-learning, empirical survey, reproducible ML.
+**Keywords:** LLM fine-tuning, supervised fine-tuning, LoRA, QLoRA, DPO, reward modeling, Bradley-Terry, GRPO, preference optimization, reinforcement learning, empirical survey, reproducible ML.
 
 ---
 
 ## Table of Contents
 
 - [Abstract](#abstract)
-- [1. Introduction and Research Context](#1-introduction-and-research-context)
-  - [1.1 Project Overview](#11-project-overview)
-  - [1.2 Contributions](#12-contributions)
+- [1. Introduction](#1-introduction)
+  - [1.1 Motivation](#11-motivation)
+  - [1.2 Objective and Research Gap](#12-objective-and-research-gap)
+  - [1.3 Contributions](#13-contributions)
 - [2. Foundations](#2-foundations)
   - [2.1 Supervised Fine-Tuning (SFT)](#21-supervised-fine-tuning-sft)
-  - [2.2 LoRA — Low-Rank Adaptation](#22-lora--low-rank-adaptation)
-  - [2.3 QLoRA — 4-bit Quantized LoRA](#23-qlora--4-bit-quantized-lora)
-  - [2.4 DPO — Direct Preference Optimization](#24-dpo--direct-preference-optimization)
-  - [2.5 ORPO — Odds-Ratio Preference Optimization](#25-orpo--odds-ratio-preference-optimization)
-  - [2.6 KTO — Kahneman-Tversky Optimization](#26-kto--kahneman-tversky-optimization)
-  - [2.7 IPO — Identity Preference Optimization](#27-ipo--identity-preference-optimization)
-  - [2.8 CPO — Contrastive Preference Optimization](#28-cpo--contrastive-preference-optimization)
-  - [2.9 Reward Modeling — Bradley-Terry](#29-reward-modeling--bradley-terry)
-  - [2.10 Plackett-Luce Reward Modeling](#210-plackett-luce-reward-modeling)
-  - [2.11 GRPO — Group Relative Policy Optimization](#211-grpo--group-relative-policy-optimization)
-  - [2.12 RLOO — REINFORCE Leave-One-Out](#212-rloo--reinforce-leave-one-out)
-  - [2.13 Online DPO](#213-online-dpo)
-  - [2.14 Nash-MD — Nash Mirror Descent](#214-nash-md--nash-mirror-descent)
-  - [2.15 XPO — Exploratory Preference Optimization](#215-xpo--exploratory-preference-optimization)
-  - [2.16 Knowledge Distillation — GKD](#216-knowledge-distillation--gkd)
-  - [2.17 MiniLLM](#217-minillm)
-  - [2.18 Meta-Learning — MAML, Reptile, Meta-ICL](#218-meta-learning--maml-reptile-meta-icl)
-- [3. Evaluation](#3-evaluation)
-  - [3.1 Training Metrics (per method)](#31-training-metrics-per-method)
-  - [3.2 Evaluation Metrics](#32-evaluation-metrics)
-- [4. Approach](#4-approach)
+  - [2.2 LoRA and QLoRA — Parameter-Efficient SFT](#22-lora-and-qlora--parameter-efficient-sft)
+  - [2.3 Direct Preference Optimization (DPO)](#23-direct-preference-optimization-dpo)
+  - [2.4 Reward Modeling — Bradley-Terry and Plackett-Luce](#24-reward-modeling--bradley-terry-and-plackett-luce)
+  - [2.5 Group Relative Policy Optimization (GRPO)](#25-group-relative-policy-optimization-grpo)
+- [3. System Overview](#3-system-overview)
+- [4. Methodology](#4-methodology)
+  - [System Context](#system-context)
   - [4.1 Empirical Survey Methodology](#41-empirical-survey-methodology)
   - [4.2 Fixed Backbone and Fixed Evaluation Protocol](#42-fixed-backbone-and-fixed-evaluation-protocol)
   - [4.3 Comparison Protocol](#43-comparison-protocol)
-- [5. Repository Structure](#5-repository-structure)
-- [6. Environment Setup (Step-by-Step)](#6-environment-setup-step-by-step)
-- [7. Dataset Preparation](#7-dataset-preparation)
-- [8. Configuration System](#8-configuration-system)
-- [9. Running Experiments](#9-running-experiments)
-- [10. Conclusion](#10-conclusion)
-- [11. References](#11-references)
-- [12. License](#12-license)
-- [13. About](#13-about)
+  - [4.4 Training Metrics (per approach)](#44-training-metrics-per-approach)
+  - [4.5 Evaluation Metrics](#45-evaluation-metrics)
+- [5. Repository Structure, Installation, Usage, Configuration, and Reproducibility](#5-repository-structure-installation-usage-configuration-and-reproducibility)
+  - [5.1 Repository Structure](#51-repository-structure)
+  - [5.2 Environment Setup (Step-by-Step)](#52-environment-setup-step-by-step)
+  - [5.3 Dataset Preparation](#53-dataset-preparation)
+  - [5.4 Configuration System](#54-configuration-system)
+  - [5.5 Running Experiments](#55-running-experiments)
+  - [5.6 Reproducibility](#56-reproducibility)
+- [6. Conclusion](#6-conclusion)
+- [7. Ethics and Intended Use](#7-ethics-and-intended-use)
+- [8. References](#8-references)
+- [9. License](#9-license)
+- [About](#about)
 
 ---
 
-## 1. Introduction and Research Context
+## 1. Introduction
 
-This repository is an **empirical, reproducible survey** of modern post-training techniques for Large Language Models. Unlike a narrative survey that only summarises the literature, this project operationalises each surveyed method as a runnable, YAML-driven experiment so that the reader can reproduce every result on a single consumer GPU. The repository is therefore both a **methodological reference** and a **working codebase**: the Foundations chapter documents the mathematical objectives of every algorithm, the Evaluation chapter documents the training-time and post-hoc metrics, and the Approach chapter documents how the survey is conducted as a controlled empirical study.
+This repository is an **empirical, reproducible survey** of four core post-training approaches for Large Language Models. Unlike a narrative survey that only summarises the literature, this project operationalises each of the four approaches as a runnable, YAML-driven experiment so that the reader can reproduce every result on a single consumer GPU. The repository is therefore both a **methodological reference** and a **working codebase**: the Foundations chapter documents the mathematical objectives of SFT, DPO, Reward Modeling, and GRPO, the Methodology chapter documents the training-time and post-hoc metrics, and the survey itself is conducted as a controlled empirical study.
 
-Fine-tuning LLMs is a fast-moving field. Between 2019 and 2025, the post-training landscape expanded from standard supervised fine-tuning (SFT) to a rich family of preference-optimisation methods (DPO, IPO, ORPO, KTO, CPO), a parallel family of online RL methods (GRPO, RLOO, Online DPO, Nash-MD, XPO), a substantial body of reward-modelling work (Bradley-Terry, Plackett-Luce), and two additional training paradigms (knowledge distillation and meta-learning). Each family carries its own notation, loss functions, training-time diagnostics, and failure modes. The result is that practitioners often cannot tell which method is appropriate for a given task, which metrics are comparable across methods, and which configuration choices matter most.
+Fine-tuning LLMs is a fast-moving field. Post-training spans standard supervised fine-tuning (SFT), parameter-efficient variants (LoRA and QLoRA), preference optimisation (DPO and its loss variants), reward modelling (Bradley-Terry and Plackett-Luce), and online reinforcement learning (GRPO). Each approach carries its own notation, loss functions, training-time diagnostics, and failure modes. The result is that practitioners often cannot tell which approach is appropriate for a given task, which metrics are comparable across approaches, and which configuration choices matter most.
 
-This repository addresses that problem by **placing every surveyed method on a common footing**: a single base model, a single dataset, a single data pipeline, a single evaluation protocol, and a single configuration system. The only thing that varies between two runs is a YAML file. This is the standard methodology of controlled empirical comparison, applied here to the LLM post-training design space.
+This repository addresses that problem by **placing all four approaches on a common footing**: a single base model, a single dataset, a single data pipeline, a single evaluation protocol, and a single configuration system. The only thing that varies between two runs is a YAML file. This is the standard methodology of controlled empirical comparison, applied here to the LLM post-training design space.
 
-### 1.1 Project Overview
+### 1.1 Motivation
 
-This repository is a research-grade empirical study of modern post-training techniques for Large Language Models. Every method is implemented as a thin, uniform wrapper around the `transformers`, `trl`, and `peft` libraries, so the only thing that differs between two experiments is a single YAML file.
+The post-training design space is large and fast-moving, spanning supervised fine-tuning, preference optimisation, reward modelling, and online reinforcement learning. Each approach uses different notation, different losses, different diagnostics, and different failure modes, and most published implementations are ad-hoc and not directly comparable. This repository responds by providing a single, reproducible, YAML-driven baseline that makes the design space legible and comparable, so that practitioners and future work can build on a documented common footing rather than on isolated implementations.
+
+### 1.2 Objective and Research Gap
+
+The objective is to **characterise the mechanics, training-time metrics, and post-hoc evaluation behaviour of each of the four core fine-tuning approaches under a fixed data pipeline and a fixed evaluation protocol**, and to make the entire survey reproducible on a single consumer GPU.
+
+**Research Gap:** Existing LLM fine-tuning surveys are narrative: they summarise the literature but do not operationalise each method as a runnable, comparable experiment. Practitioners lack a documented, reproducible baseline that places SFT, DPO, Reward Modeling, and GRPO on a common backbone, common dataset, and common evaluation protocol. This repository addresses that gap by shipping each approach as a thin, uniform wrapper driven by a version-controlled YAML file, so that differences between experiments are attributable to the algorithms themselves rather than to divergent implementations or data pipelines.
+
+### 1.3 Contributions
+
+1. A unified, thin-wrapper implementation across `transformers`, `trl`, and `peft` so that all four approaches are comparable.
+2. A detailed methodological reference (Chapter 2) documenting the mathematical objectives, training dynamics, and failure modes of SFT, LoRA/QLoRA, DPO, Reward Modeling, and GRPO.
+3. A consistent evaluation protocol (Chapter 4) covering both training-time diagnostics and post-hoc generation metrics.
+4. A controlled empirical survey methodology (Chapter 4) that fixes the backbone, dataset, data pipeline, and evaluation protocol across all approaches.
+5. A fully reproducible engineering pipeline: pinned dependencies, seed control, YAML-driven orchestration, and version-detection guards for TRL's breaking renames.
+6. An explicit ethics, licensing, and attribution statement for the dataset, base model, and code.
+
+### 1.3.1 Project Overview
 
 All experiments use:
 
@@ -82,258 +95,280 @@ All experiments use:
 | Base model | `google/gemma-3-270m` | Small enough to run on a single consumer GPU (T4, RTX 3060+), large enough to exhibit real fine-tuning dynamics. |
 | Dataset | Kaggle StackSample (StackOverflow Q&A) | Real, noisy, license-friendly, and supports every downstream task (SFT, preference pairs, reward pairs, GRPO prompts). |
 | Framework | `transformers==4.57`, `trl==0.14.0`, `peft==0.19` | Pinned for reproducibility across TRL's breaking renames (`max_seq_length` → `max_length`, `top_p` in GRPO, etc.). |
-| Orchestration | YAML configs + `scripts/train_*.py` | Every hyperparameter lives in one file; no magic numbers in code. |
+| Orchestration | YAML configs plus 4 dedicated training scripts | Every hyperparameter lives in one file; no magic numbers in code. |
 
-Methods covered (all four trainer families):
+The four approaches covered (matching the four training scripts under `scripts/`):
 
-- **Supervised Fine-Tuning:** SFT, SFT+LoRA, SFT+QLoRA
-- **Preference Optimization:** DPO, ORPO, KTO, CPO, IPO
-- **Reward Modeling:** Bradley-Terry, Plackett-Luce, Ensembles, Multi-Objective, Distillation
-- **Online RL:** GRPO, RLOO, Online DPO, Nash-MD, XPO
-- **PEFT:** LoRA, QLoRA, AdaLoRA, DoRA, VeRA, Prefix/Prompt/P-Tuning, Adapters, LoReFT, Bone, SSF, MAM
-- **Distillation & Meta-Learning:** GKD, MiniLLM, Multi-Teacher, Self-Distillation, CRD, TAKD, MAML, Reptile, Meta-ICL
+1. **Supervised Fine-Tuning (`train_sft.py`):** SFT, SFT+LoRA, and SFT+QLoRA.
+2. **Preference Optimization (`train_dpo.py`):** DPO and config-driven preference-loss variants (sigmoid, IPO, ORPO, KTO, CPO).
+3. **Reward Modeling (`train_reward.py`):** Bradley-Terry scalar reward modeling and Plackett-Luce ranking.
+4. **Online Reinforcement Learning (`train_grpo.py`):** Group Relative Policy Optimization (GRPO).
 
-### 1.2 Contributions
-
-1. A unified, thin-wrapper implementation across `transformers`, `trl`, and `peft` so that every method is comparable.
-2. A comprehensive methodological reference (Chapter 2) documenting the mathematical objectives, training dynamics, and failure modes of every surveyed method.
-3. A consistent evaluation protocol (Chapter 3) covering both training-time diagnostics and post-hoc generation metrics.
-4. A controlled empirical survey methodology (Chapter 4) that fixes the backbone, dataset, data pipeline, and evaluation protocol across all methods.
-5. A fully reproducible engineering pipeline: pinned dependencies, seed control, YAML-driven orchestration, and version-detection guards for TRL's breaking renames.
-6. An explicit ethics, licensing, and attribution statement for the dataset, base model, and code.
+Evaluation is unified under `evaluate.py`.
 
 ---
 
 ## 2. Foundations
 
-This section gives the conceptual foundation, step-by-step mechanics, and mathematical formulations for every method implemented in the repo. For each method, we state the core idea, how it operates, what is trained versus frozen, mathematical objectives, and relevant configurations or trainers.
+This section gives the conceptual foundation, step-by-step mechanics, and mathematical formulations for each of the four implemented approaches. For each approach, we state the core idea, how it operates, what is trained versus frozen, the mathematical objectives, and an easy-to-understand breakdown of every term in each formula.
 
 ### 2.1 Supervised Fine-Tuning (SFT)
 
-**Core Concept & Mechanics.** SFT adapts a pre-trained base model to follow instructions or imitate a specific target style. It teaches the model how to speak like an assistant, but it does not teach it which response is better when multiple valid answers exist.
+Core Concept and Mechanics. SFT adapts a pre-trained base model to follow instructions or imitate a specific target style. It teaches the model how to speak like an assistant, but it does not teach it which response is better when multiple valid answers exist.
 
-**Data Preparation:** Inputs are formatted into sequences containing a prompt (instruction) `x` and a completion (target response) `y`.
+Data Preparation. Inputs are formatted into sequences containing a prompt (instruction) $x$ and a completion (target response) $y$. The data pipeline frames StackOverflow questions and answers as Question: …\nAnswer: ….
 
-**Masked Loss Calculation:** The entire sequence passes through the model, but loss is computed only on the target response tokens (`labels = -100` on the prompt), ensuring the model is not penalized or rewarded for predicting the user's prompt text.
+Masked Loss Calculation. The entire sequence passes through the model, but loss is computed only on the target response tokens (labels = -100 on the prompt), ensuring the model is not penalized or rewarded for predicting the user's prompt text.
 
-**Distribution Matching:** The model adjusts its parameters `θ` to maximize the probability of outputting the exact ground-truth tokens in sequence by minimizing the negative log-likelihood (NLL):
+Distribution Matching. The model adjusts its parameters $\theta$ to maximize the probability of outputting the exact ground-truth tokens in sequence by minimizing the negative log-likelihood (NLL):
 
-```
-L_SFT(θ) = − ∑_{t=1}^{T} log p_θ(y_t | x, y_{<t})
-```
-
-**Configs:** `configs/sft_lora.yaml`, `configs/sft_qlora.yaml`
-**Trainer:** `trl.SFTTrainer`
-
-### 2.2 LoRA — Low-Rank Adaptation
-
-**Core Concept & Mechanics.** Instead of updating all parameters in a high-dimensional weight matrix `W_0 ∈ R^{d×k}` during training, LoRA freezes `W_0` and tracks updates through a low-rank decomposition `ΔW = BA`, where `B ∈ R^{d×r}`, `A ∈ R^{r×k}`, and rank `r ≪ min(d, k)`.
-
-**Matrix Decomposition:** Setting a low rank (e.g., `r = 8`) on a `4096 × 4096` matrix reduces trainable parameters from ~16 million down to ~65,000. Because intrinsic fine-tuning dimensionality is low, this gets within 1–2% of full fine-tuning performance using 0.5–2% of the parameters.
-
-**Parallel Forward Pass:** Input vectors flow through the frozen base weights and low-rank adapter path simultaneously:
-
-```
-h = W_0 x + (α / r) B A x
+```math
+\mathcal{L}_{\text{SFT}}(\theta) = -\sum_{t=1}^{T} \log p_{\theta}(y_t \mid x, y_{\lt t})
 ```
 
-**Scaling Factor:** The update path is scaled by a constant factor `α / r` to stabilize training across rank choices.
+What each term means:
 
-**Zero-Inference Overhead:** Upon completion, `BA` can be permanently merged back into `W_0`, eliminating runtime latency.
+- $\mathcal{L}_{\text{SFT}}(\theta)$: The total training loss (mistake score) we want to make as small as possible.
+- $\theta$: The model's internal learnable weights (parameters) being updated.
+- $T$: The total number of tokens (words or word pieces) in the target answer.
+- $y_t$: The exact correct token at position $t$ in the target answer.
+- $x$: The input prompt (e.g., the StackOverflow question).
+- $y_{\lt t}$: All the answer tokens that came before position $t$.
+- $p_{\theta}(y_t \mid x, y_{\lt t})$: The probability the model assigns to guessing the exact right token $y_t$, given the prompt $x$ and the answer generated so far.
+- $-\log(\cdot)$: Turns a probability into a penalty—if the model is very confident in the right word (probability close to 1), the penalty is close to 0; if it guesses wrong (probability close to 0), the penalty becomes huge.
+- $\sum_{t=1}^{T}$: Adds up those penalties across every token in the answer.
 
-**Configs:** `configs/sft_lora.yaml` (`use_lora: true`, `qlora: false`)
-**Trainer:** `peft.get_peft_model` + `trl.SFTTrainer`
+Training Dynamics. Early steps reduce loss on high-frequency tokens (punctuation, common phrases) before adapting to task-specific lexical patterns. Because the loss is token-level cross-entropy, loss and eval_loss are directly interpretable as average negative log-likelihood per token; a gap between them indicates overfitting.
 
-### 2.3 QLoRA — 4-bit Quantized LoRA
+Trainer: the TRL supervised fine-tuning trainer.
 
-**Core Concept & Mechanics.** QLoRA compresses the frozen base model into 4-bit precision while maintaining trainable LoRA adapters in higher-precision 16-bit format.
+### 2.2 LoRA and QLoRA — Parameter-Efficient SFT
 
-**NormalFloat4 (NF4) Quantization:** Maps parameters to 4-bit bins based on standard normal distribution quantiles, which is information-optimal for normally distributed neural network weights.
+Core Concept and Mechanics. LoRA is the parameter-efficient adapter mechanism used to run SFT on a consumer GPU. Instead of updating all parameters in a high-dimensional weight matrix $W_0 \in \mathbb{R}^{d \times k}$ during training, LoRA freezes $W_0$ and tracks updates through a low-rank decomposition $\Delta W = BA$, where $B \in \mathbb{R}^{d \times r}$, $A \in \mathbb{R}^{r \times k}$, and rank $r \ll \min(d, k)$.
 
-**Double Quantization:** Quantizes the quantization scale factors themselves to save additional memory.
+Matrix Decomposition. Setting a low rank (e.g., $r = 8$, $\alpha = 32$) on a $4096 \times 4096$ matrix reduces trainable parameters from roughly 16 million down to roughly 65,000. Because intrinsic fine-tuning dimensionality is low, this gets within 1–2% of full fine-tuning performance using 0.5–2% of the parameters.
 
-**On-the-Fly Dequantization:** During the forward pass, 4-bit base weights are temporarily dequantized into 16-bit Brain Floating Point (BF16) format to compute activations with incoming vectors, added to the 16-bit LoRA adapter outputs, and immediately discarded from VRAM.
+Parallel Forward Pass. Input vectors flow through the frozen base weights and the low-rank adapter path simultaneously:
 
-**Memory Savings:** For a 7B parameter model, QLoRA drops training VRAM requirements from ~80 GB down to ~10 GB with no measurable quality loss.
-
-**Configs:** `configs/sft_qlora.yaml` (`qlora: true`)
-
-### 2.4 DPO — Direct Preference Optimization
-
-**Core Concept & Mechanics.** DPO aligns models with human preferences using paired comparison data (prompt `x` with preferred completion `y_w` and rejected completion `y_l`) without requiring a separate reward model or RL loop.
-
-**Implicit Reward Modeling:** DPO reparameterizes the RLHF reward as a log-ratio of probability outputs relative to a frozen reference model `π_ref`.
-
-**Direct Optimization:** Both completions pass through the active policy `π_θ` and frozen reference policy `π_ref` simultaneously to compute log-likelihood ratios under the following objective:
-
-```
-L_DPO = − E [ log σ( β log(π_θ(y_w | x) / π_ref(y_w | x))
-                    − β log(π_θ(y_l | x) / π_ref(y_l | x)) ) ]
+```math
+h = W_0 x + \frac{\alpha}{r} BAx
 ```
 
-**Log-Ratio Penalties:** The scaling parameter `β` controls how far the active policy `π_θ` is allowed to drift from `π_ref`, preventing mode collapse or language degradation.
+What each term means:
 
-**Config:** `configs/dpo.yaml`
-**Trainer:** `trl.DPOTrainer` (`loss_type = "sigmoid"`)
+- $x$: The input vector entering the neural network layer.
+- $h$: The final output vector leaving the layer.
+- $W_0$: The original pre-trained weight matrix, which is completely frozen (not changed during training).
+- $B$ and $A$: Two much smaller, trainable matrices whose product ($BA$) approximates the needed weight update $\Delta W$.
+- $r$: The "rank" (the tiny inner width of $A$ and $B$), which controls how many trainable parameters the adapter has.
+- $\alpha$: A constant scaling hyperparameter that controls how strongly the LoRA adapter's update influences the final output.
+- $\frac{\alpha}{r}$: A scaling factor that keeps the magnitude of the updates stable even if you decide to change the rank $r$.
 
-### 2.5 ORPO — Odds-Ratio Preference Optimization
+Zero-Inference Overhead. Upon completion, $BA$ can be permanently merged back into $W_0$, eliminating runtime latency.
 
-**Core Concept & Mechanics.** ORPO merges supervised fine-tuning (SFT) and preference alignment into a single training step directly on a base model, eliminating the need for a frozen reference model and reducing VRAM usage by ~50% compared to DPO.
+QLoRA 4-bit Quantization. QLoRA compresses the frozen base model into 4-bit precision while maintaining trainable LoRA adapters in higher-precision 16-bit format:
 
-**Combined Loss Function:** Adds an odds-ratio penalty on the rejected response directly to the standard SFT negative log-likelihood loss:
+- NormalFloat4 (NF4) Quantization: Maps parameters to 4-bit bins based on standard normal distribution quantiles, which is information-optimal for normally distributed neural network weights.
+- Double Quantization: Quantizes the quantization scale factors themselves to save additional memory.
+- On-the-Fly Dequantization: During the forward pass, 4-bit base weights are temporarily dequantized into 16-bit Brain Floating Point (BF16) format to compute activations with incoming vectors, added to the 16-bit LoRA adapter outputs, and immediately discarded from VRAM.
+- Memory Savings: For a 7B parameter model, QLoRA drops training VRAM requirements from roughly 80 GB down to roughly 10 GB with no measurable quality loss.
 
-```
-L_ORPO = L_SFT(y_w) + λ · L_OR
-```
+Trainer: the PEFT adapter wrapper together with the TRL supervised fine-tuning trainer.
 
-**Odds-Ratio Penalty:** Measures the odds of generating the preferred completion versus the rejected completion under the current policy, increasing penalties if high probability is assigned to rejected outputs relative to preferred ones.
+### 2.3 Direct Preference Optimization (DPO)
 
-### 2.6 KTO — Kahneman-Tversky Optimization
+Core Concept and Mechanics. DPO aligns models with human preferences using paired comparison data (prompt $x$ with preferred completion $y_w$ and rejected completion $y_l$) without requiring a separate reward model or RL loop.
 
-**Core Concept & Mechanics.** Inspired by prospect theory in behavioral economics—which posits that humans weigh losses more heavily than gains—KTO optimizes models using pointwise binary feedback (individual responses labeled as "desirable" or "undesirable") rather than paired preferences (`y_w ≻ y_l`).
+Data Preparation. The data pipeline constructs preference triples from StackOverflow answers to the same question, taking the highest-scoring answer as the chosen completion and the lowest-scoring answer as the rejected completion.
 
-**Asymmetric Utilities:** Evaluates completions against policy and reference models using asymmetric utility curves:
+Implicit Reward Modeling. DPO reparameterizes the RLHF reward as a log-ratio of probability outputs relative to a frozen reference model $\pi_{\text{ref}}$.
 
-```
-L_KTO = λ_D · u_D + λ_U · u_U
-```
+Direct Optimization. Both completions pass through the active policy $\pi_{\theta}$ and frozen reference policy $\pi_{\text{ref}}$ simultaneously to compute log-likelihood ratios under the following objective:
 
-**Loss Weighting:** `u_D` uses a concave gain curve for desirable outputs, while `u_U` applies a steeper loss penalty curve for undesirable outputs. This ensures the model heavily avoids unacceptable outputs.
-
-### 2.7 IPO — Identity Preference Optimization
-
-**Core Concept & Mechanics.** Prevents the "logit collapse" of standard DPO (where the probability gap between preferred and rejected completions is driven infinitely high, causing overconfidence) by replacing DPO's log-sigmoid loss with a regularized squared loss targeting a fixed margin.
-
-**Enabled by:** Setting `loss_type: "ipo"` in `configs/dpo.yaml`.
-
-### 2.8 CPO — Contrastive Preference Optimization
-
-**Core Concept & Mechanics.** A memory-efficient, reference-free alignment approach combining contrastive loss with a behavior-cloning (BC) regularizer:
-
-```
-L_CPO = L_Contrast + α · L_BC
+```math
+\mathcal{L}_{\text{DPO}}(\pi_{\theta}; \pi_{\text{ref}}) = -\mathbb{E}_{(x, y_w, y_l) \sim \mathcal{D}} \left[ \log \sigma \left( \beta \log \frac{\pi_{\theta}(y_w \mid x)}{\pi_{\text{ref}}(y_w \mid x)} - \beta \log \frac{\pi_{\theta}(y_l \mid x)}{\pi_{\text{ref}}(y_l \mid x)} \right) \right]
 ```
 
-**Contrastive Loss:** Penalizes the likelihood gap directly between chosen and rejected generations without keeping a second reference model in VRAM.
+What each term means:
 
-**Behavior Cloning Regularizer:** Anchors the policy to high-quality chosen responses (`L_BC`), preventing text generation quality drift on small datasets.
+- $\mathcal{L}_{\text{DPO}}$: The loss we minimize to push the model toward preferring good answers over bad ones.
+- $\mathbb{E}_{(x, y_w, y_l) \sim \mathcal{D}}[\cdot]$: The average taken across all preference examples in our dataset $\mathcal{D}$.
+- $x, y_w, y_l$: The prompt ($x$), the winning / preferred answer ($y_w$), and the losing / rejected answer ($y_l$).
+- $\pi_{\theta}(y \mid x)$: The probability assigned to answer $y$ by the active model we are currently training.
+- $\pi_{\text{ref}}(y \mid x)$: The probability assigned to answer $y$ by the frozen, original reference model (used as an anchor so the model doesn't forget how to speak normally).
+- $\log \frac{\pi_{\theta}(y \mid x)}{\pi_{\text{ref}}(y \mid x)}$: How much more (or less) likely our trained model finds the answer compared to the original model.
+- $\beta$: A "leash" parameter that controls how far the trained model is allowed to drift away from the reference model.
+- $\sigma(\cdot)$: The sigmoid function, which squashes any number into a probability between 0 and 1. Inside the log-sigmoid, the formula compares the score boost of the winning answer against the losing answer.
 
-### 2.9 Reward Modeling — Bradley-Terry
+Log-Ratio Penalties. The scaling parameter $\beta$ controls how far the active policy $\pi_{\theta}$ is allowed to drift from $\pi_{\text{ref}}$, preventing mode collapse or language degradation. The difference between the chosen and rejected implicit rewards is the preference margin that the loss maximizes.
 
-**Core Concept & Mechanics.** Fits a scalar reward model `r_θ(x, y)` that converts a prompt-response pair into a single score value, acting as an automated judge for RL steps (e.g., PPO, GRPO, RLOO).
+Loss Variants. The DPO trainer supports selectable preference loss variants:
 
-**Architecture:** Uses a standard base language model fitted with a single-scalar output head (`AutoModelForSequenceClassification(num_labels=1)`).
+- IPO (Identity Preference Optimization): Prevents the "logit collapse" of standard DPO — where the probability gap between preferred and rejected completions is driven infinitely high, causing overconfidence — by replacing DPO's log-sigmoid loss with a regularized squared loss targeting a fixed margin.
+- ORPO (Odds-Ratio Preference Optimization): Merges supervised fine-tuning and preference alignment into a single training step directly on a base model, eliminating the need for a frozen reference model and reducing VRAM usage by roughly 50% compared to DPO. Adds an odds-ratio penalty on the rejected response directly to the standard SFT negative log-likelihood loss:
 
-**Bradley-Terry Preference Probability:** Predicts the probability that response `y_w` is preferred over `y_l` given prompt `x`:
-
-```
-P(y_w ≻ y_l | x) = σ( r_θ(x, y_w) − r_θ(x, y_l) )
-```
-
-**Objective:** Trained by minimizing `− log P(y_w ≻ y_l)`.
-
-**Config:** `configs/reward.yaml`
-**Trainer:** `trl.RewardTrainer`
-
-### 2.10 Plackett-Luce Reward Modeling
-
-**Core Concept & Mechanics.** Generalizes Bradley-Terry pairwise preference modeling to evaluate ranked lists of `K` candidate outputs (`y_1 ≻ y_2 ≻ ⋯ ≻ y_K`) generated for a single prompt.
-
-**Iterative Likelihood Factorization:** Evaluates multi-response rankings by computing softmax probabilities over candidate scores sequentially:
-
-```
-P(rank) = ∏_{k=1}^{K} exp(r(y_k)) / ∑_{j≥k} exp(r(y_j))
+```math
+\mathcal{L}_{\text{ORPO}} = \mathcal{L}_{\text{SFT}}(y_w) + \lambda \cdot \mathcal{L}_{\text{OR}}
 ```
 
-**Efficiency:** Increases sample efficiency by capturing richer human feedback structure per annotation batch.
+What each term means:
 
-### 2.11 GRPO — Group Relative Policy Optimization
+- $\mathcal{L}_{\text{SFT}}(y_w)$: The standard SFT loss that teaches the model to imitate the winning answer.
+- $\mathcal{L}_{\text{OR}}$: The odds-ratio penalty, which compares the odds of generating the winning answer versus the losing answer and penalizes the model if the losing answer is too likely.
+- $\lambda$: A weight controlling how strongly the odds-ratio penalty is balanced against the SFT loss.
+- KTO (Kahneman-Tversky Optimization): Inspired by prospect theory in behavioral economics — which posits that humans weigh losses more heavily than gains — KTO optimizes models using pointwise binary feedback (individual responses labeled as "desirable" or "undesirable") rather than paired preferences ($y_w \succ y_l$). It evaluates completions against policy and reference models using asymmetric utility curves:
 
-**Core Concept & Mechanics.** An RL algorithm (popularized by DeepSeek-R1) that eliminates the secondary memory-heavy critic/value model by calculating baselines directly from a group of candidate outputs sampled for the same prompt.
-
-**Group Sampling:** For each prompt `x`, samples `G` candidate completions.
-
-**Reward Evaluation:** Scores completions using target reward functions (e.g., checking code syntax, math correctness, or output formatting).
-
-**Normalized Advantage Calculation:** Calculates the advantage `Â_i` for completion `i` using its z-score relative to the group mean and standard deviation:
-
-```
-Â_i = (r_i − mean(r_{1..G})) / std(r_{1..G})
+```math
+\mathcal{L}_{\text{KTO}} = \lambda_D \cdot u_D + \lambda_U \cdot u_U
 ```
 
-**Config:** `configs/grpo.yaml` (`reward_funcs: [length, format, no_repetition]`)
-**Trainer:** `trl.GRPOTrainer`
-**Reward Functions:** Defined in `src/training/reward_funcs.py`
+What each term means:
 
-**Important TRL 0.14.0 Gotchas.** `GRPOConfig` does not accept `top_p`, `max_length` (use `max_completion_length`), or `log_completions` in this version. `reward_funcs` is a required positional argument.
+- $u_D$: The utility term for desirable (good) outputs, shaped as a gentler gain curve.
+- $u_U$: The utility term for undesirable (bad) outputs, shaped as a steeper penalty curve so bad outputs are punished harder than good ones are rewarded.
+- $\lambda_D, \lambda_U$: Balancing weights that control the relative importance of desirable versus undesirable examples (especially useful when your dataset has more of one label than the other).
+- CPO (Contrastive Preference Optimization): A memory-efficient, reference-free alignment approach combining contrastive loss with a behavior-cloning (BC) regularizer:
 
-### 2.12 RLOO — REINFORCE Leave-One-Out
-
-**Core Concept & Mechanics.** Uses the same group-sampling structure (`G` completions per prompt) as GRPO to eliminate the critic network, but defines the baseline for completion `i` as the leave-one-out mean of the remaining `G−1` completions:
-
-```
-Â_i = r_i − (1 / (G − 1)) ∑_{j ≠ i} r_j
+```math
+\mathcal{L}_{\text{CPO}} = \mathcal{L}_{\text{Contrast}} + \alpha \cdot \mathcal{L}_{\text{BC}}
 ```
 
-This baseline yields an unbiased advantage estimate with lower variance than standard REINFORCE methods at a lower computational cost than PPO.
+What each term means:
 
-### 2.13 Online DPO
+- $\mathcal{L}_{\text{Contrast}}$: A contrastive loss that directly pushes the likelihood of chosen answers up and rejected answers down, without needing a second frozen reference model in memory.
+- $\mathcal{L}_{\text{BC}}$: A behavior-cloning regularizer (essentially SFT loss on the chosen answers) that keeps the model anchored to high-quality text generation.
+- $\alpha$: A weight controlling how strongly the behavior-cloning anchor is applied.
 
-**Core Concept & Mechanics.** Overcomes off-policy dataset drift by forcing the policy model to generate its own completions dynamically during training.
+Trainer: the TRL direct preference optimization trainer using the sigmoid loss variant by default.
 
-**Rollout & Real-time Scoring:** The active model generates candidate outputs, which are scored on the fly by an automated reward model or LLM-as-a-judge to establish winning (`y_w`) and losing (`y_l`) pairs dynamically.
+### 2.4 Reward Modeling — Bradley-Terry and Plackett-Luce
 
-**Immediate Update:** The freshly generated preference pairs are immediately processed using the standard DPO loss function.
+Core Concept and Mechanics. Reward modeling trains a dedicated evaluator model to assign a single scalar score to any prompt-response pair, reflecting human approval. It acts as an automated "judge" for downstream reinforcement learning steps such as GRPO.
 
-### 2.14 Nash-MD — Nash Mirror Descent
+Data Preparation. The data pipeline constructs preference pairs from StackOverflow answers to the same question, framing the task as predicting which answer has the higher human score.
 
-**Core Concept & Mechanics.** Frames alignment as a two-player zero-sum game between the evolving model policy and a reference policy. By updating parameters using mirror descent bounded by KL divergence constraints, the model converges to a Nash equilibrium in policy space, making performance robust against circular or contradictory human preference data.
+Architecture. Uses a standard base language model fitted with a single-scalar output head (AutoModelForSequenceClassification(num_labels=1)), so that the final hidden state is projected to one scalar reward per prompt-response sequence.
 
-### 2.15 XPO — Exploratory Preference Optimization
+Bradley-Terry Preference Probability. Predicts the probability that response $y_w$ is preferred over $y_l$ given prompt $x$:
 
-**Core Concept & Mechanics.** Enhances sample efficiency on limited preference datasets by adding an exploration reward bonus to the standard DPO objective. This bonus encourages the policy to sample responses in uncertain regions of the reward landscape, avoiding premature convergence on local optima.
-
-### 2.16 Knowledge Distillation — GKD (Generative Knowledge Distillation)
-
-**Core Concept & Mechanics.** Transfers knowledge from a large teacher model to a smaller student model by matching full next-token output probability distributions across the entire vocabulary rather than relying only on hard argmax targets.
-
-**On-Policy Sampling:** The student model generates output sequences on training prompts.
-
-**Distribution Matching:** The student minimizes the KL divergence between its output logits and the teacher's soft probability distribution on its own generated outputs, teaching the student how to recover from its own generation errors.
-
-### 2.17 MiniLLM
-
-**Core Concept & Mechanics.** Replaces standard Forward KL divergence with Reverse KL divergence:
-
-```
-L_MiniLLM = D_KL( π_θ ‖ π_T )
+```math
+P(y_w \succ y_l \mid x) = \sigma\bigl(r_{\theta}(x, y_w) - r_{\theta}(x, y_l)\bigr)
 ```
 
-**Mode-Focusing:** Forward KL forces a low-capacity student to spread probability mass across all modes of a complex teacher distribution (often resulting in ungrammatical or incoherent generations). Reverse KL penalizes the student for outputting tokens considered improbable by the teacher, focusing the student on mastering high-confidence modes it can accurately represent.
+What each term means:
 
-**Gradient Estimation:** Employs policy-gradient expectation updates to calculate Reverse KL gradients efficiently over long sequences.
+- $P(y_w \succ y_l \mid x)$: The predicted probability that a human will prefer answer $y_w$ over answer $y_l$ for the same prompt $x$ (the $\succ$ symbol means "is preferred to").
+- $r_{\theta}(x, y_w)$ and $r_{\theta}(x, y_l)$: The single numerical "quality scores" that the reward model assigns to the winning and losing answers, respectively.
+- $\sigma(\cdot)$: The sigmoid function, which turns the score difference into a probability between 0 and 1. If the winning answer scores much higher than the losing answer, the probability approaches 1.
 
-### 2.18 Meta-Learning — MAML, Reptile, Meta-ICL
+Objective. Trained by minimizing $-\log P(y_w \succ y_l \mid x)$, which is equivalent to a binary cross-entropy loss over the difference of scalar scores. Because the difference is invariant to a constant offset, the reward is identifiable only up to an additive shift, which is why mean_reward is monitored.
 
-Configures base parameters so the model can adapt rapidly to new target tasks given very few examples.
+Plackett-Luce Extension. Generalizes Bradley-Terry pairwise preference modeling to evaluate ranked lists of $K$ candidate outputs ($y_1 \succ y_2 \succ \cdots \succ y_K$) generated for a single prompt. It evaluates multi-response rankings by computing softmax probabilities over candidate scores sequentially:
 
-**MAML (Model-Agnostic Meta-Learning):** Bi-level optimization loop. The model takes gradient steps on a small support set for a task (inner loop), evaluates performance on a query set (outer loop), and backpropagates through the inner loop updates to optimize initial weight settings.
+```math
+P(\text{rank}) = \prod_{k=1}^{K} \frac{\exp\bigl(r_{\theta}(x, y_k)\bigr)}{\sum_{j \ge k} \exp\bigl(r_{\theta}(x, y_j)\bigr)}
+```
 
-**Reptile:** A first-order approximation of MAML that avoids backpropagating through inner-loop gradient paths. It trains on a task for standard steps, then pulls base weights toward post-adaptation weights: `θ ← θ + ε (θ' − θ)`.
+What each term means:
 
-**Meta-ICL (Meta In-Context Learning):** Fine-tunes the language model on structured episodes (`[example 1] [example 2] [example 3] [query] -> answer`) to train internal attention mechanisms to process and leverage in-context demonstrations at inference time.
+- $P(\text{rank})$: The probability of getting the entire ranked order of answers from best ($y_1$) to worst ($y_K$).
+- $K$: The total number of candidate answers being ranked.
+- $r_{\theta}(x, y_k)$: The reward score assigned to the answer in rank position $k$.
+- $\exp(\cdot)$: The exponential function ($e^x$), which makes all scores positive and amplifies higher scores so better answers stand out.
+- $\frac{\exp(r_{\theta}(x, y_k))}{\sum_{j \ge k} \exp(r_{\theta}(x, y_j))}$: At each step $k$, this is the probability of picking the $k$-th best answer out of all the answers remaining in the pool (from position $k$ down to $K$).
+- $\prod_{k=1}^{K}$: Multiplies those step-by-step probabilities together across the full ranking.
+
+This increases sample efficiency by capturing richer human feedback structure per annotation batch.
+
+Trainer: the TRL reward trainer.
+
+### 2.5 Group Relative Policy Optimization (GRPO)
+
+Core Concept and Mechanics. GRPO is an online reinforcement learning algorithm (popularized by DeepSeek-R1) that eliminates the secondary memory-heavy critic/value model by calculating baselines directly from a group of candidate outputs sampled for the same prompt.
+
+Data Preparation. The data pipeline frames StackOverflow questions as prompts with reference answers, so reward functions can score generated completions for format, length, and non-repetition.
+
+Group Sampling. For each prompt $x$, samples $G$ candidate completions.
+
+Reward Evaluation. Scores completions using target reward functions — in this repository, length, format, and no-repetition reward functions defined in src/training/reward_funcs.py — or an external reward model.
+
+Normalized Advantage Calculation. Calculates the advantage $\hat{A}_i$ for completion $i$ using its z-score relative to the group mean and standard deviation:
+
+```math
+\hat{A}_i = \frac{r_i - \operatorname{mean}(r_1, \dots, r_G)}{\operatorname{std}(r_1, \dots, r_G)}
+```
+
+What each term means:
+
+- $\hat{A}_i$: The advantage of the $i$-th generated answer—it tells the model whether that specific answer was better than average (positive number) or worse than average (negative number) compared to the other attempts in the same group.
+- $r_i$: The raw reward score assigned to the $i$-th generated answer.
+- $\operatorname{mean}(r_1, \dots, r_G)$: The average reward score across all $G$ answers generated for that prompt.
+- $\operatorname{std}(r_1, \dots, r_G)$: The standard deviation (spread) of the reward scores in that group, which normalizes the advantage so updates stay stable regardless of whether the raw scores are huge or tiny.
+
+Policy Update. The clipped policy-gradient objective drives updates, with a KL-divergence penalty to the reference policy preventing excessive drift. Because no critic network is trained, GRPO halves memory relative to actor-critic RL methods while retaining group-relative variance reduction.
+
+Trainer: the TRL group relative policy optimization trainer.
+Reward Functions: defined in src/training/reward_funcs.py.
+
+Important TRL 0.14.0 Gotchas. The GRPO configuration object does not accept top_p, max_length (use max_completion_length), or log_completions in this version. reward_funcs is a required positional argument.
 
 ---
 
-## 3. Evaluation
+## 3. System Overview
 
-Evaluation in this repository happens at two distinct stages of the pipeline, and each stage tracks a different family of metrics. The rest of this section documents both stages and details the foundational mechanics behind every evaluated method and metric.
+The repository is organised around a single principle: **each of the four approaches is exposed as a runnable experiment driven entirely by a YAML file**, and every experiment is compared against the others on a common footing. The experimental stack is fixed across all runs: `google/gemma-3-270m` as the base model; the Kaggle StackSample dataset (StackOverflow Q&A) as the data source; a pinned dependency stack of `transformers==4.57`, `trl==0.14.0`, and `peft==0.19`; and YAML configuration files plus four per-approach training scripts as the orchestration layer. Every approach is implemented as a thin wrapper around the corresponding trainer in `trl`, `peft`, or `transformers`, so the only thing that varies between two runs is a single, version-controlled YAML file.
 
-### 3.1 Training Metrics (per method)
+The four training entry points are `train_sft.py` for supervised fine-tuning, `train_dpo.py` for direct preference optimization, `train_reward.py` for reward modeling, and `train_grpo.py` for group relative policy optimization. A fifth entry point, `evaluate.py`, performs unified post-hoc evaluation. The system boundary is the training and evaluation pipeline: the base model, the dataset, the data pipeline, the four trainers, the saved adapters and reward models, the training-time metrics, the post-hoc generation metrics, and the artefact suite. The codebase does not propose a new algorithm; it characterises the mechanics and behaviour of the four surveyed approaches under a fixed protocol.
 
-Training-time metrics are recorded automatically during training to monitor whether the model is learning smoothly. They track optimization health, policy stability, and numerical convergence. Because different training algorithms optimize fundamentally different objectives, these metrics are **not comparable across methods**—their sole purpose is to verify that a specific run converged cleanly.
+---
 
-#### 3.1.1 SFT (and SFT+LoRA, SFT+QLoRA)
+## 4. Methodology
+
+### System Context
+
+#### Objective
+
+Characterise the mechanics, training-time metrics, and post-hoc evaluation behaviour of SFT, DPO, Reward Modeling, and GRPO under a fixed data pipeline and a fixed evaluation protocol, and make the entire survey reproducible on a single consumer GPU with a pinned dependency stack, seed control, YAML-driven orchestration, and version-detection guards.
+
+#### System Boundary
+
+The survey covers the base model (`google/gemma-3-270m`), the Kaggle StackSample dataset and its cleaning and framing pipeline, the four per-approach trainers, the saved adapter and full-model artefacts, the training-time metrics logged by each trainer, the post-hoc generation metrics (BLEU, ROUGE-L, Exact Match) plus diagnostic length statistics, and the evaluation comparison outputs. It does **not** propose a new training algorithm, and it does not compare against external baselines outside the four surveyed approaches.
+
+### 4.1 Empirical Survey Methodology
+
+The repository is structured around a single principle: **each of the four approaches is exposed as a runnable experiment driven entirely by a YAML file**, and every experiment is compared against the others on a common footing. This is the standard methodology of controlled empirical comparison, applied to the LLM post-training design space.
+
+Each approach in the survey is implemented as a thin wrapper around the corresponding trainer in `trl`, `peft`, or `transformers`. This design has three consequences:
+
+1. **No approach-specific implementation drift.** Because every trainer delegates to the same upstream library, differences in observed behaviour are attributable to the algorithms themselves, not to divergent re-implementations.
+2. **YAML is the single source of truth.** Every hyperparameter — model name, seed, LoRA rank, DPO beta, GRPO reward functions, batch size, learning rate — lives in a version-controlled YAML file. No magic numbers exist in code.
+3. **Artifacts are uniform across approaches.** Every run writes to a dedicated output directory with the same structure (`adapter_config.json`, `adapter_model.safetensors`, tokenizer files, and — for the reward model — `model.safetensors`). This makes downstream evaluation and comparison mechanical.
+
+### 4.2 Fixed Backbone and Fixed Evaluation Protocol
+
+To make the comparison meaningful, the survey fixes the following across all experiments:
+
+- **Base model:** `google/gemma-3-270m`, chosen because it runs on a single consumer GPU (T4, RTX 3060+) while still exhibiting real fine-tuning dynamics. Larger models would improve absolute quality but would sacrifice the accessibility that makes the survey reproducible.
+- **Dataset:** Kaggle StackSample (StackOverflow Q&A). The dataset is real, noisy, license-friendly, and supports every downstream task format: SFT text, DPO pairs, reward-model pairs, and GRPO prompt plus reference. The top 200 highest-scoring questions are kept per run to keep training tractable.
+- **Data pipeline:** HTML stripping, quality filtering (score greater than 5), inner join of questions and answers, and a task-specific framing step (SFT, DPO, reward, or GRPO). Splits are 80/10/10 by question ID.
+- **Evaluation protocol:** Held-out test set, deterministic generation, and three standard metrics (BLEU, ROUGE-L, Exact Match) plus diagnostic length statistics.
+
+Because the backbone, dataset, and evaluation protocol are identical across approaches, the observed differences are attributable to the training algorithms themselves rather than to confounds in the pipeline.
+
+### 4.3 Comparison Protocol
+
+The comparison protocol proceeds in two stages, mirroring the two families of metrics documented in Sections 4.4 and 4.5:
+
+1. **Training-time diagnostics.** Each run logs an approach-specific family of metrics (cross-entropy loss for SFT, rewards/margins for DPO, accuracy and margins for Reward Modeling, reward/mean and reward/std for GRPO). These metrics are **not comparable across approaches** — their purpose is to verify that a specific run converged cleanly and that the training dynamics are consistent with the algorithm's theoretical behaviour.
+2. **Post-hoc generation metrics.** Once every run has completed, `evaluate.py` loads each saved adapter or reward model and benchmarks it against the held-out test set. These metrics **are comparable across approaches** because the generation prompt, the decoding configuration, and the reference set are identical. The output is a single `evaluation_metrics.csv` and a `evaluation_comparison.png` visualisation.
+
+This two-stage protocol separates "did the run converge?" from "is the resulting model good?", which prevents the common pitfall of conflating training dynamics with downstream quality.
+
+### 4.4 Training Metrics (per approach)
+
+Training-time metrics are recorded automatically during training to monitor whether the model is learning smoothly. They track optimization health, policy stability, and numerical convergence. Because the four approaches optimize fundamentally different objectives, these metrics are **not comparable across approaches** — their sole purpose is to verify that a specific run converged cleanly.
+
+#### 4.4.1 SFT (and SFT+LoRA, SFT+QLoRA)
 
 **What Supervised Fine-Tuning Is.** SFT adapts a pre-trained base model to follow instructions or adopt a target output style. It trains the model to predict the next token in reference answers given a prompt. It teaches the model how to structure responses like a helpful assistant, but it does not teach it which response is preferred when multiple valid answers exist.
 
@@ -345,9 +380,9 @@ Training-time metrics are recorded automatically during training to monitor whet
 - **grad_norm (Gradient L2 Norm):** Measures the overall magnitude of parameter updates across the network before gradient clipping is applied. Spikes in gradient norm indicate sudden instability, exploding gradients, or corrupted batch data.
 - **epoch / step:** Step-level and pass-level progress counters tracking overall training duration.
 
-#### 3.1.2 DPO (and its variants: IPO, ORPO, CPO, KTO)
+#### 4.4.2 DPO (and Config-Driven Preference-Loss Variants)
 
-**What DPO-Family Methods Are.** Direct Preference Optimization and its variants align models with human preferences using comparison data (a prompt alongside a winning response and a losing response). Instead of training a complex, secondary reinforcement learning reward model, DPO mathematically reparameterizes the preference problem, allowing the policy network itself to act as its own implicit reward model relative to a frozen reference model.
+**What DPO-Family Methods Are.** Direct Preference Optimization and its loss variants align models with human preferences using comparison data (a prompt alongside a winning response and a losing response). Instead of training a complex, secondary reinforcement learning reward model, DPO mathematically reparameterizes the preference problem, allowing the policy network itself to act as its own implicit reward model relative to a frozen reference model.
 
 **Logged Metrics:**
 
@@ -357,18 +392,18 @@ Training-time metrics are recorded automatically during training to monitor whet
 - **rewards/accuracies:** The percentage of batch samples where the active model assigns a strictly higher implicit reward to the preferred completion than to the rejected completion.
 - **logps/chosen:** The raw log-probability the model assigns to generating the exact sequence of tokens in the preferred completion. Tracking this ensures the model maintains overall text generation fluency and does not crash its probability distribution to exploit preference scores.
 - **logps/rejected:** The raw log-probability assigned to the sequence of tokens in the rejected completion.
-- **objective/kl (Kullback-Leibler Divergence):** Measures how much the active policy model's probability distribution has drifted away from the original frozen reference model. Bounded KL divergence prevents the model from "reward hacking"—generating degenerate, ungrammatical, or repetitive text just to score high preference margins.
+- **objective/kl (Kullback-Leibler Divergence):** Measures how much the active policy model's probability distribution has drifted away from the original frozen reference model. Bounded KL divergence prevents the model from "reward hacking" — generating degenerate, ungrammatical, or repetitive text just to score high preference margins.
 - **loss:** The overall scalar training loss driving optimization.
 
 **Variant-Specific Diagnostics:**
 
-- **KTO (Kahneman-Tversky Optimization):** Based on behavioral economics (Prospect Theory), KTO uses binary labels ("thumbs up" / "thumbs down") rather than paired A/B choices. Metrics are split by label: `rewards/desirable`, `rewards/undesirable`, `rewards/margins`, and `rewards/accuracies`.
-- **ORPO (Odds-Ratio Preference Optimization):** Combines instruction fine-tuning and preference learning into a single step without needing a reference model. Logs two distinct loss terms: `loss/sft_loss` (which anchors general language modeling fluency) and `loss/odds_ratio_loss` (which penalizes the odds of generating rejected outputs).
-- **CPO (Contrastive Preference Optimization):** A memory-efficient, reference-free method that uses a contrastive loss paired with a behavior-cloning penalty. It logs `loss/contrastive` (which maximizes the gap between chosen and rejected outputs) and `loss/bc` (which forces the model to maintain high generation quality on the chosen completion).
+- **KTO:** Based on behavioral economics (Prospect Theory), KTO uses binary labels ("thumbs up" / "thumbs down") rather than paired A/B choices. Metrics are split by label: `rewards/desirable`, `rewards/undesirable`, `rewards/margins`, and `rewards/accuracies`.
+- **ORPO:** Combines instruction fine-tuning and preference learning into a single step without needing a reference model. Logs two distinct loss terms: `loss/sft_loss` (which anchors general language modeling fluency) and `loss/odds_ratio_loss` (which penalizes the odds of generating rejected outputs).
+- **CPO:** A memory-efficient, reference-free method that uses a contrastive loss paired with a behavior-cloning penalty. It logs `loss/contrastive` (which maximizes the gap between chosen and rejected outputs) and `loss/bc` (which forces the model to maintain high generation quality on the chosen completion).
 
-#### 3.1.3 Reward Modeling (Bradley-Terry, Plackett-Luce)
+#### 4.4.3 Reward Modeling (Bradley-Terry, Plackett-Luce)
 
-**What Reward Models Are.** Reward modeling trains a dedicated evaluator model to assign a single scalar score to any prompt-response pair, reflecting human approval. Bradley-Terry reward models evaluate pair comparisons (A > B), while Plackett-Luce models generalize this mechanism to evaluate and rank lists of three or more completions simultaneously. The resulting model acts as an automated "judge" to guide downstream reinforcement learning algorithms like GRPO or RLOO.
+**What Reward Models Are.** Reward modeling trains a dedicated evaluator model to assign a single scalar score to any prompt-response pair, reflecting human approval. Bradley-Terry reward models evaluate pair comparisons (A > B), while Plackett-Luce models generalize this mechanism to evaluate and rank lists of three or more completions simultaneously. The resulting model acts as an automated "judge" to guide downstream reinforcement learning algorithms like GRPO.
 
 **Logged Metrics:**
 
@@ -378,7 +413,7 @@ Training-time metrics are recorded automatically during training to monitor whet
 - **loss:** The negative log-likelihood of correctly predicting the preference ordering.
 - **mean_reward:** The average output score across all inputs. Used to verify that scores remain centered near zero rather than drifting to extreme positive or negative values.
 
-#### 3.1.4 GRPO (Group Relative Policy Optimization)
+#### 4.4.4 GRPO (Group Relative Policy Optimization)
 
 **What GRPO Is.** GRPO is an online reinforcement learning algorithm (popularized by DeepSeek-R1) designed to eliminate the need for a memory-heavy critic network. For every prompt, the model generates a group of distinct candidate completions. It scores each completion using a Python reward function or a reward model, computes the average score of the group, and calculates each completion's advantage as its relative z-score above or below that group average.
 
@@ -393,64 +428,11 @@ Training-time metrics are recorded automatically during training to monitor whet
 - **loss:** The clipped policy-gradient loss driving policy parameter updates.
 - **learning_rate:** The active step size following the decay schedule.
 
-#### 3.1.5 RLOO, Online DPO, Nash-MD, XPO (Online RL Family)
+### 4.5 Evaluation Metrics
 
-**What Online RL Methods Are.** Unlike static preference methods that train on pre-collected offline datasets, Online RL algorithms force the model to generate fresh completions during training. These rollouts are scored dynamically by a reward function or judge model to provide immediate feedback.
+Once training completes, `evaluate.py` (or the evaluation notebook) loads every saved adapter checkpoint and benchmarks it against the held-out test set using three standard text-generation metrics and diagnostic length trackers.
 
-- **RLOO (REINFORCE Leave-One-Out):** Generates a group of completions and scores each output against a baseline formed by averaging all other completions in that same group.
-- **Online DPO:** Dynamically generates pairs of completions, scores them on the fly, and applies the DPO loss immediately to prevent off-policy drift.
-- **Nash-MD (Nash Mirror Descent):** Treats preference alignment as a two-player zero-sum game between the active policy and a reference policy, using mirror descent updates to reach a stable Nash equilibrium that resists contradictory human preferences.
-- **XPO (Exploratory Preference Optimization):** Adds an exploration bonus reward to target under-explored prompt spaces where preference estimates remain uncertain.
-
-**Logged Metrics:**
-
-- **objective/rlhf_reward:** The total reward score after subtracting the KL divergence penalty. This represents the primary indicator of successful preference alignment.
-- **objective/scores:** The raw score generated by the reward evaluator before applying penalties.
-- **objective/scores_margin:** The average difference between high-scoring and low-scoring generations generated in the same rollout batch (specifically for Online DPO).
-- **objective/kl:** The divergence between the active policy and the initial base policy.
-- **objective/entropy:** A measure of randomness in the model's output probability distribution. If entropy collapses to near zero, the model has become completely deterministic and can no longer explore diverse answers.
-- **rewards/accuracies:** How often the policy's internal preferred completion matches the external judge's ranking.
-- **rewards/margins:** The score gap between candidate generations.
-- **policy/loss:** The surrogate policy-gradient loss driving network updates.
-- **val/num_eos_tokens:** The proportion of generated outputs that correctly ended with an End-Of-Sequence token. A drop indicates that the model is generating infinite loops or truncated text.
-
-#### 3.1.6 Knowledge Distillation (GKD, MiniLLM)
-
-**What Knowledge Distillation Is.** Knowledge distillation transfers reasoning capacity and generation quality from a large, highly capable "teacher" model into a smaller, faster "student" model.
-
-- **GKD (Generative Knowledge Distillation):** Forces the student model to match the teacher's soft probability distribution across the entire vocabulary on sequences generated by the student itself.
-- **MiniLLM:** Uses Reverse KL divergence instead of standard Forward KL divergence. Standard distillation forces a small student to cover every complex output mode of a teacher (often causing ungrammatical output). Reverse KL forces the student to focus exclusively on mastering the subset of high-confidence modes it has the parameter capacity to express accurately.
-
-**Logged Metrics:**
-
-- **loss:** The primary combined distillation loss.
-- **loss/ce:** Hard cross-entropy loss comparing student predictions directly against ground-truth dataset labels.
-- **loss/kd:** Soft divergence loss measuring how closely the student's probability distribution matches the teacher's probability distribution.
-- **forward_kl (MiniLLM):** Tracks standard forward divergence as an informational baseline metric.
-- **reverse_kl (MiniLLM):** Tracks reverse divergence—the core optimization target that focuses the student model on high-confidence output modes.
-- **accuracy:** The proportion of tokens where the student model's top predicted word matches the teacher model's top predicted word.
-
-#### 3.1.7 Meta-Learning (MAML, Reptile, Meta-ICL)
-
-**What Meta-Learning Methods Are.** Meta-learning trains models how to adapt. Instead of optimizing parameters for a single fixed task, meta-learning conditions the model so it can adapt to entirely new tasks using only a few examples.
-
-- **MAML (Model-Agnostic Meta-Learning):** Uses a bi-level optimization loop. It takes trial gradient steps on a small "support set" for a task (inner loop), evaluates the resulting performance on a "query set" (outer loop), and optimizes the starting weights so that a few gradient steps on any future task yield high accuracy.
-- **Reptile:** A computationally efficient alternative to MAML that executes standard training steps on a task and then pulls the original base weights toward the newly adapted weights.
-- **Meta-ICL (Meta In-Context Learning):** Fine-tunes the model on structured multi-task task episodes (`[Example 1] [Example 2] [Query] -> Target`), conditioning its internal attention mechanisms to extract maximum signal from in-context examples provided at runtime.
-
-**Logged Metrics:**
-
-- **meta_train_loss:** The performance error on task query sets after applying inner-loop adaptation steps.
-- **meta_val_loss:** The adaptation performance error measured on held-out tasks the model never encountered during training.
-- **meta_accuracy:** The percentage of correct query predictions produced after completing inner-loop task adaptation.
-- **inner_loss:** Diagnostic error measured on the small support set during initial inner-loop adaptation steps.
-- **weight_distance:** The total magnitude of change between the base model weights and the post-adaptation weights. A value near zero means the model failed to adapt its parameters during the task update step.
-
-### 3.2 Evaluation Metrics
-
-Once training completes, `scripts/evaluate.py` (or `notebooks/02_evaluation_comparison.ipynb`) loads every saved adapter checkpoint and benchmarks it against the held-out test set using three standard text-generation metrics and diagnostic length trackers.
-
-#### 3.2.1 BLEU (Bilingual Evaluation Understudy)
+#### 4.5.1 BLEU (Bilingual Evaluation Understudy)
 
 **What It Is.** BLEU is a precision-focused text similarity metric originally designed for machine translation. It measures how many word sequences (single words, two-word pairs, three-word triplets, and four-word phrases) in the model's generated text appear in the human reference answer.
 
@@ -463,9 +445,9 @@ Once training completes, `scripts/evaluate.py` (or `notebooks/02_evaluation_comp
 
 **Range.** Scale of `0.0` to `1.0` (after dividing the raw score by 100).
 
-**Interpretation.** BLEU evaluates output precision—how much of what the model wrote matches the reference text exactly. Because it relies heavily on exact phrasing, it favors conservative, literal answers and heavily penalizes valid rephrasings that use alternative vocabulary.
+**Interpretation.** BLEU evaluates output precision — how much of what the model wrote matches the reference text exactly. Because it relies heavily on exact phrasing, it favors conservative, literal answers and heavily penalizes valid rephrasings that use alternative vocabulary.
 
-#### 3.2.2 ROUGE-L (Recall-Oriented Understudy for Gisting Evaluation — Longest Common Subsequence)
+#### 4.5.2 ROUGE-L (Recall-Oriented Understudy for Gisting Evaluation — Longest Common Subsequence)
 
 **What It Is.** ROUGE-L is a recall-leaning text evaluation metric designed for summarization and open-ended text generation. It measures the length of the longest sequence of words that appear in both the generated text and the reference text in the exact same relative order, even if they are separated by other words.
 
@@ -479,7 +461,7 @@ Once training completes, `scripts/evaluate.py` (or `notebooks/02_evaluation_comp
 
 **Interpretation.** ROUGE-L evaluates content coverage and sentence structure. It measures how completely the model captured the core ideas of the reference text in logical order. It is far less brittle than BLEU regarding exact word choice because matching words do not need to sit directly next to one another.
 
-#### 3.2.3 Exact Match (EM)
+#### 4.5.3 Exact Match (EM)
 
 **What It Is.** Exact Match is a strict binary accuracy metric that checks whether the model's generated text is identical to the ground-truth reference text after basic string standardization.
 
@@ -493,7 +475,7 @@ Once training completes, `scripts/evaluate.py` (or `notebooks/02_evaluation_comp
 
 **Interpretation.** The strictest generation metric available. It is suited only for closed-domain tasks with single canonical answers (such as multiple-choice classification labels, extraction tasks, or single-number math outputs). On open-ended technical generation tasks (such as writing code or answering StackOverflow questions), EM scores are expected to be 0.0, as there are infinitely many valid ways to write code or prose.
 
-#### 3.2.4 Length Statistics (Diagnostic)
+#### 4.5.4 Length Statistics (Diagnostic)
 
 Along with text quality scores, the post-hoc evaluation script logs diagnostic structural statistics for every evaluated model output:
 
@@ -508,43 +490,9 @@ Along with text quality scores, the post-hoc evaluation script logs diagnostic s
 
 ---
 
-## 4. Approach
+## 5. Repository Structure, Installation, Usage, Configuration, and Reproducibility
 
-This chapter documents the empirical survey methodology that underlies the repository. Because this work is a **survey** rather than a hypothesis-driven experiment, the methodological emphasis is on **controlled comparison, fixed protocols, and reproducible orchestration** rather than on statistical inference over treatment effects.
-
-### 4.1 Empirical Survey Methodology
-
-The repository is structured around a single principle: **every surveyed method is exposed as a runnable experiment driven entirely by a YAML file**, and every experiment is compared against the others on a common footing. This is the standard methodology of controlled empirical comparison, applied to the LLM post-training design space.
-
-Each method in the survey is implemented as a thin wrapper around the corresponding trainer in `trl`, `peft`, or `transformers`. This design has three consequences:
-
-1. **No method-specific implementation drift.** Because every trainer delegates to the same upstream library, differences in observed behaviour are attributable to the algorithms themselves, not to divergent re-implementations.
-2. **YAML is the single source of truth.** Every hyperparameter — model name, seed, LoRA rank, DPO beta, GRPO reward functions, batch size, learning rate — lives in a version-controlled YAML file. No magic numbers exist in code.
-3. **Artifacts are uniform across methods.** Every run writes to a dedicated `output_dir` with the same structure (`adapter_config.json`, `adapter_model.safetensors`, tokenizer files, and — for reward models — `model.safetensors`). This makes downstream evaluation and comparison mechanical.
-
-### 4.2 Fixed Backbone and Fixed Evaluation Protocol
-
-To make the comparison meaningful, the survey fixes the following across all experiments:
-
-- **Base model:** `google/gemma-3-270m`, chosen because it runs on a single consumer GPU (T4, RTX 3060+) while still exhibiting real fine-tuning dynamics. Larger models would improve absolute quality but would sacrifice the accessibility that makes the survey reproducible.
-- **Dataset:** Kaggle StackSample (StackOverflow Q&A). The dataset is real, noisy, license-friendly, and supports every downstream task format: SFT text, DPO pairs, reward-model pairs, and GRPO prompt+reference. The top 200 highest-scoring questions are kept per run to keep training tractable.
-- **Data pipeline:** HTML stripping, quality filtering (score > 5), inner join of questions and answers, and a task-specific framing step (SFT, DPO, reward, or GRPO). Splits are 80/10/10 by question ID.
-- **Evaluation protocol:** Held-out test set, deterministic generation, and three standard metrics (BLEU, ROUGE-L, Exact Match) plus diagnostic length statistics.
-
-Because the backbone, dataset, and evaluation protocol are identical across methods, the observed differences are attributable to the training algorithms themselves rather than to confounds in the pipeline.
-
-### 4.3 Comparison Protocol
-
-The comparison protocol proceeds in two stages, mirroring the two families of metrics documented in Chapter 3:
-
-1. **Training-time diagnostics.** Each run logs a method-specific family of metrics (cross-entropy loss for SFT, rewards/margins for DPO-family, reward/mean and reward/std for GRPO, KL divergence and entropy for online RL, etc.). These metrics are **not comparable across methods** — their purpose is to verify that a specific run converged cleanly and that the training dynamics are consistent with the algorithm's theoretical behaviour.
-2. **Post-hoc generation metrics.** Once every run has completed, `scripts/evaluate.py` loads each saved adapter and benchmarks it against the held-out test set. These metrics **are comparable across methods** because the generation prompt, the decoding configuration, and the reference set are identical. The output is a single `evaluation_metrics.csv` and a `evaluation_comparison.png` visualisation.
-
-This two-stage protocol separates "did the run converge?" from "is the resulting model good?", which prevents the common pitfall of conflating training dynamics with downstream quality.
-
----
-
-## 5. Repository Structure
+### 5.1 Repository Structure
 
 ```
 a-survey-of-LLMs-fine-tuning-approaches/
@@ -560,25 +508,24 @@ a-survey-of-LLMs-fine-tuning-approaches/
 │
 ├── src/
 │   ├── data/
-│   │   ├── preprocess.py          # load_stackoverflow, split_qa, make_*_dataframe
-│   │   └── dataset.py             # make_train_val_datasets (index-safe splitting)
+│   │   ├── preprocess.py          # HTML stripping, quality filter, task framing
+│   │   └── dataset.py             # index-safe train/validation splitting
 │   │
 │   ├── models/
-│   │   ├── loaders.py             # load_tokenizer, load_causal_lm, load_reward_model,
-│   │   │                          #   load_model_for_inference (handles PEFT adapters)
-│   │   └── peft.py                # apply_lora wrapper (torchao-safe)
+│   │   ├── loaders.py             # tokenizer, causal LM, reward model, inference loader
+│   │   └── peft.py                # LoRA wrapper (torchao-safe)
 │   │
 │   ├── training/
-│   │   ├── sft.py                 # train_sft(cfg, train_ds, eval_ds)
-│   │   ├── dpo.py                 # train_dpo(cfg, train_ds, eval_ds)
-│   │   ├── reward.py              # train_reward(cfg, train_ds, eval_ds)   ← trainer
-│   │   ├── reward_funcs.py        # reward functions for GRPO                ← callables
-│   │   └── grpo.py                # train_grpo(cfg, train_ds, eval_ds)
+│   │   ├── sft.py                 # SFT training (driven by train_sft.py)
+│   │   ├── dpo.py                 # DPO training (driven by train_dpo.py)
+│   │   ├── reward.py              # Reward model training (driven by train_reward.py)
+│   │   ├── reward_funcs.py        # GRPO reward callables (length, format, no_repetition)
+│   │   └── grpo.py                # GRPO training (driven by train_grpo.py)
 │   │
 │   ├── eval/
 │   │   ├── generate.py            # deterministic batch generation
 │   │   ├── metrics.py             # BLEU / ROUGE-L / Exact Match
-│   │   └── evaluate.py            # evaluate_models(cfg) — driven by configs/eval.yaml
+│   │   └── evaluate.py            # unified evaluation driven by configs/eval.yaml
 │   │
 │   └── utils/
 │       ├── version.py             # version-detection flags (TRL, transformers)
@@ -586,7 +533,7 @@ a-survey-of-LLMs-fine-tuning-approaches/
 │       ├── config_loader.py       # YAML loader with `defaults:` inheritance
 │       └── seed.py                # set_seed
 │
-├── scripts/                       # CLI entry points
+├── scripts/                       # CLI entry points (five scripts)
 │   ├── train_sft.py               # python scripts/train_sft.py    --config configs/sft_lora.yaml
 │   ├── train_dpo.py               # python scripts/train_dpo.py    --config configs/dpo.yaml
 │   ├── train_reward.py            # python scripts/train_reward.py --config configs/reward.yaml
@@ -594,7 +541,7 @@ a-survey-of-LLMs-fine-tuning-approaches/
 │   └── evaluate.py                # python scripts/evaluate.py     --config configs/eval.yaml
 │
 ├── notebooks/
-│   ├── 01_fine_tuning_comparison.ipynb   # End-to-end: data -> train all methods
+│   ├── 01_fine_tuning_comparison.ipynb   # End-to-end: data -> train all approaches
 │   └── 02_evaluation_comparison.ipynb    # BLEU / ROUGE-L / EM benchmark + plots
 │
 ├── data/
@@ -603,7 +550,7 @@ a-survey-of-LLMs-fine-tuning-approaches/
 │           ├── Questions.csv
 │           └── Answers.csv
 │
-├── outputs/                       # All trained adapters land here
+├── outputs/                       # All trained adapters and reward models land here
 │   ├── sft-lora/
 │   ├── sft-qlora/
 │   ├── dpo/
@@ -613,28 +560,26 @@ a-survey-of-LLMs-fine-tuning-approaches/
 │   └── evaluation_comparison.png
 │
 ├── requirements.txt
-└── README.md                      # ← you are here
+└── README.md
 ```
 
----
+### 5.2 Environment Setup (Step-by-Step)
 
-## 6. Environment Setup (Step-by-Step)
-
-### 6.1 Clone the repository
+#### 5.2.1 Clone the repository
 
 ```bash
 git clone https://github.com/<your-username>/a-survey-of-LLMs-fine-tuning-approaches.git
 cd a-survey-of-LLMs-fine-tuning-approaches
 ```
 
-### 6.2 Create a Python environment
+#### 5.2.2 Create a Python environment
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 ```
 
-### 6.3 Install pinned dependencies
+#### 5.2.3 Install pinned dependencies
 
 The repository was developed and validated against the following pinned stack. **Do not upgrade TRL without updating `src/utils/version.py`** — TRL renames config fields between versions.
 
@@ -644,18 +589,17 @@ One-shot installation:
 pip install -r requirements.txt
 ```
 
-**Note on torchao.** Some environments ship a broken `torchao` build whose compiled extensions fail to load against PyTorch 2.10/2.11. The repo has a built-in guard (`src/utils/version.py` + the notebook's `_TorchaoBlocker`) that hides `torchao` from the import system. Optionally uninstall it:
+**Note on torchao.** Some environments ship a broken `torchao` build whose compiled extensions fail to load against PyTorch 2.10/2.11. The repo has a built-in guard (the version-detection module together with a torchao blocker guard in the notebook) that hides `torchao` from the import system. Optionally uninstall it:
 
 ```bash
 pip uninstall -y torchao
 ```
 
-### 6.4 Set up the Kaggle API credentials
+#### 5.2.4 Set up the Kaggle API credentials
 
 The StackSample dataset is downloaded from Kaggle. You must supply your own `kaggle.json` API token.
 
 1. Log in to Kaggle → Account → **Create New API Token**. This downloads `kaggle.json` containing your username and API key.
-
 2. Move it to the standard location:
 
 ```bash
@@ -673,9 +617,9 @@ On Windows, the file goes to `%USERPROFILE%\.kaggle\kaggle.json`.
 kaggle datasets list -s stacksample
 ```
 
-You should see `stackoverflow/stacksample` in the output.
+The output should include `stackoverflow/stacksample`.
 
-### 6.5 Hugging Face access (optional)
+#### 5.2.5 Hugging Face access (optional)
 
 Some gated models (e.g., Gemma) require a Hugging Face token. Export it:
 
@@ -683,19 +627,17 @@ Some gated models (e.g., Gemma) require a Hugging Face token. Export it:
 export HF_TOKEN=hf_xxxxxxxxxxxxxxxxxxxx
 ```
 
----
-
-## 7. Dataset Preparation
+### 5.3 Dataset Preparation
 
 The repository uses the **StackSample** dataset (StackOverflow Questions + Answers, ~500K rows, CC-BY-SA 3.0). Only the top 200 highest-scoring questions are kept per run to keep training tractable.
 
-### 7.1 Download
+#### 5.3.1 Download
 
 From the repository root:
 
 ```bash
 # Download and extract into data/stackoverflow/stacksample/
-python -m src.data.download   # (or run the "Download Dataset" cell in notebook 01)
+python -m src.data.download
 ```
 
 Or manually:
@@ -710,51 +652,43 @@ kaggle.api.dataset_download_files(
 )
 ```
 
-After this you should have:
+After this the dataset directory contains `Questions.csv` and `Answers.csv`.
 
-```
-data/stackoverflow/stacksample/
-├── Questions.csv
-└── Answers.csv
-```
-
-### 7.2 Raw schema
+#### 5.3.2 Raw schema
 
 | File | Columns used |
 |---|---|
 | `Questions.csv` | `Id`, `Title`, `Body`, `Score` |
 | `Answers.csv` | `Id`, `ParentId`, `Body`, `Score` |
 
-### 7.3 Cleaning pipeline (in `src/data/preprocess.py`)
+#### 5.3.3 Cleaning pipeline (in `src/data/preprocess.py`)
 
 1. **HTML stripping** — BeautifulSoup removes `<p>`, `<code>`, etc.
 2. **Quality filter** — keep only rows with `Score > 5`.
 3. **Join** — `Answers.ParentId == Questions.Id` (inner join).
-4. **Task-specific framing:**
-   - SFT → `Question: …\nAnswer: …`
-   - DPO → `{prompt, chosen, rejected}` by max/min score per question
-   - Reward → all-pairs tournament per question
-   - GRPO → `{prompt, reference}` only
+4. **Approach-specific framing:**
+   - **SFT** → `Question: …\nAnswer: …`
+   - **DPO** → `{prompt, chosen, rejected}` by max/min score per question
+   - **Reward** → all-pairs tournament per question
+   - **GRPO** → `{prompt, reference}` only
 5. **Split** — 80/10/10 by question ID (train/val/test).
 
-### 7.4 Why splits are done on the DataFrame, not on the Dataset
+#### 5.3.4 Why splits are done on the DataFrame, not on the Dataset
 
-`datasets.Dataset.from_pandas(..., preserve_index=False)` discards the original index, so the pattern
+The dataset conversion from a pandas DataFrame with index preservation disabled discards the original index, so the pattern
 
 ```python
 train = Dataset.from_pandas(df.sample(frac=0.8))
 val   = Dataset.from_pandas(df.drop(train.to_pandas().index))   # ← KeyError
 ```
 
-is a classic bug. The repository instead uses `src/data/dataset.py::make_train_val_datasets(df, frac=0.8, seed=42)`, which splits the DataFrame first and converts to `Dataset` afterwards.
+is a classic bug. The repository instead uses the index-safe train-validation dataset helper in `src/data/dataset.py`, which takes the DataFrame, a fraction, and a seed — splitting the DataFrame first and converting to a `Dataset` afterwards.
 
----
+### 5.4 Configuration System
 
-## 8. Configuration System
+Every hyperparameter lives in YAML, never in Python. The loader (`src/utils/config_loader.py`) supports `defaults:` inheritance so approach-specific files only override what differs from `base.yaml`.
 
-Every hyperparameter lives in YAML, never in Python. The loader (`src/utils/config_loader.py`) supports `defaults:` inheritance so method-specific files only override what differs from `base.yaml`.
-
-### 8.1 Example — `configs/base.yaml`
+#### 5.4.1 Example — `configs/base.yaml`
 
 ```yaml
 seed: 42
@@ -773,7 +707,7 @@ lora:
   target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
 ```
 
-### 8.2 Example — `configs/sft_lora.yaml`
+#### 5.4.2 Example — `configs/sft_lora.yaml`
 
 ```yaml
 defaults: [base]
@@ -796,7 +730,7 @@ eval_strategy: "epoch"
 save_strategy: "epoch"
 ```
 
-### 8.3 Loading programmatically
+#### 5.4.3 Loading programmatically
 
 ```python
 from src.utils.config_loader import load_config
@@ -808,49 +742,42 @@ print(cfg["model_name"], cfg["num_generations"], cfg["reward_funcs"])
 
 All `defaults:` chains are resolved recursively and deep-merged.
 
----
+### 5.5 Running Experiments
 
-## 9. Running Experiments
-
-### 9.1 CLI (recommended for reproducibility)
+#### 5.5.1 CLI (recommended for reproducibility)
 
 ```bash
-# Supervised Fine-Tuning
+# 1. Supervised Fine-Tuning (train_sft.py)
 python scripts/train_sft.py    --config configs/sft_lora.yaml
 python scripts/train_sft.py    --config configs/sft_qlora.yaml
 
-# Preference optimization
+# 2. Preference optimization (train_dpo.py)
 python scripts/train_dpo.py    --config configs/dpo.yaml
 
-# Reward modeling
+# 3. Reward modeling (train_reward.py)
 python scripts/train_reward.py --config configs/reward.yaml
 
-# Online RL
+# 4. Online RL — GRPO (train_grpo.py)
 python scripts/train_grpo.py   --config configs/grpo.yaml
+
+# 5. Unified evaluation (evaluate.py)
+python scripts/evaluate.py     --config configs/eval.yaml
 ```
 
-### 9.2 From a notebook
+#### 5.5.2 From a notebook
 
 Open `notebooks/01_fine_tuning_comparison.ipynb`. It walks through:
 
-1. Environment check + quiet-mode setup
-2. Data loading (Kaggle download + split)
-3. All four trainings, each driven by its YAML
-4. A final summary table of where each artefact landed
+1. Environment check and quiet-mode setup.
+2. Data loading (Kaggle download and split).
+3. All four trainings — SFT, DPO, Reward Modeling, and GRPO — each driven by its YAML.
+4. A final summary table of where each artefact landed.
 
-Every training call has the same shape:
+Every training call has the same shape: load the configuration with the configuration loader, then call the approach-specific training function from `src/training/` with the configuration object and the train and validation datasets.
 
-```python
-from src.utils.config_loader import load_config
-from src.training.sft import train_sft
+#### 5.5.3 Output artefacts
 
-cfg = load_config("configs/sft_lora.yaml")
-train_sft(cfg, train_ds, val_ds)
-```
-
-### 9.3 Output artefacts
-
-Every run writes to `output_dir` (from the YAML):
+Every run writes to the `output_dir` declared in the YAML:
 
 ```
 outputs/sft-lora/
@@ -861,119 +788,65 @@ outputs/sft-lora/
 └── special_tokens_map.json
 ```
 
-Full models (Reward, etc.) additionally include `model.safetensors`.
+Full models (the Reward model) additionally include `model.safetensors`.
+
+### 5.6 Reproducibility
+
+The repository is designed as a reproducible empirical survey. Reproducibility is enforced through pinned dependencies (`transformers==4.57`, `trl==0.14.0`, `peft==0.19`), seed control, YAML-driven orchestration, version-detection guards for TRL's breaking renames, and uniform output artefacts across approaches. Every experiment is re-runnable on a single consumer GPU from a version-controlled YAML file, and every downstream evaluation is mechanical because all adapters share the same artefact structure. The repository documents the exact commands for environment setup, dataset preparation, configuration, and running the four training scripts plus evaluation, and it includes two notebooks — one for end-to-end training and one for the BLEU/ROUGE-L/EM benchmark with plots — so that the survey can be re-executed without manual intervention.
 
 ---
 
-## 10. Conclusion
+## 6. Conclusion
 
-This repository provides a **reproducible empirical survey** of modern LLM post-training techniques, covering supervised fine-tuning, preference optimisation, reward modelling, and online reinforcement learning, together with parameter-efficient fine-tuning, knowledge distillation, and meta-learning variants. By fixing the backbone, dataset, data pipeline, and evaluation protocol — and by driving every experiment from a single YAML file — the survey makes the post-training design space legible and comparable.
+This repository provides a **reproducible empirical survey** of the four core LLM post-training approaches — supervised fine-tuning (with LoRA and QLoRA), direct preference optimisation (with config-driven loss variants), reward modelling, and group relative policy optimization — implemented as five entry-point scripts (`train_sft.py`, `train_dpo.py`, `train_reward.py`, `train_grpo.py`, and `evaluate.py`). By fixing the backbone, dataset, data pipeline, and evaluation protocol — and by driving every experiment from a single YAML file — the survey makes the post-training design space legible and comparable.
 
 Key observations from the survey:
 
-- **The method space is large but structurally coherent.** Every surveyed method can be placed along two axes: how it represents preference (paired vs. binary vs. rank-based vs. implicit) and how it obtains feedback (offline vs. on-policy vs. in-context).
-- **Training-time metrics are method-specific and not comparable.** `loss` in SFT, `rewards/margins` in DPO, `reward/std` in GRPO, and `reverse_kl` in MiniLLM each measure a different underlying objective. Their purpose is convergence verification, not cross-method comparison.
-- **Post-hoc generation metrics are comparable when the protocol is fixed.** BLEU, ROUGE-L, and Exact Match are meaningful across methods only when the generation prompt, decoding configuration, and reference set are identical.
+- **The four approaches are structurally distinct.** SFT optimises token-level likelihood, DPO optimises implicit preference margins against a frozen reference, Reward Modeling learns a scalar judge from pairwise comparisons, and GRPO optimises group-normalised advantages without a critic network.
+- **Training-time metrics are approach-specific and not comparable.** `loss` in SFT, `rewards/margins` in DPO, `accuracy` in Reward Modeling, and `reward/std` in GRPO each measure a different underlying objective. Their purpose is convergence verification, not cross-approach comparison.
+- **Post-hoc generation metrics are comparable when the protocol is fixed.** BLEU, ROUGE-L, and Exact Match are meaningful across approaches only when the generation prompt, decoding configuration, and reference set are identical.
 - **Diagnostic length statistics reveal failure modes that quality metrics miss.** Generation truncation and verbosity hacking both surface in `mean_length` and `max_length` before they surface in BLEU or ROUGE.
 - **Reproducibility requires discipline at the boundary.** Pinned dependencies, version-detection guards for TRL's breaking renames, seed control, and YAML-driven orchestration are all necessary conditions for the survey to be re-runnable on a different machine.
 
-The repository is designed as a **research artefact**: every method is documented at the level of mathematical objective and training dynamic, every run is driven by a version-controlled configuration file, and every artefact is written to a uniform output directory so that downstream evaluation is mechanical. It is intended to be forked, extended with new methods, and reused as a baseline for future work in the LLM post-training design space.
+The repository is designed as a **research artefact**: each of the four approaches is documented at the level of mathematical objective and training dynamic, every run is driven by a version-controlled configuration file, and every artefact is written to a uniform output directory so that downstream evaluation is mechanical. It is intended to be forked, extended with new approaches, and reused as a baseline for future work in the LLM post-training design space.
 
 ---
 
-## 11. References
+## 7. Ethics and Intended Use
+
+This repository is intended **strictly for academic and educational research**: to provide a reproducible empirical survey of four core LLM post-training approaches — SFT, DPO, Reward Modeling, and GRPO — on a single consumer GPU. The methods and metrics are documented patterns already present in the public literature, and the repository does not introduce novel attack vectors or dual-use capabilities.
+
+**Do not** present the survey's numbers as a leaderboard across approaches without respecting the two-stage comparison protocol: training-time metrics are approach-specific and not comparable, and only post-hoc generation metrics under the fixed evaluation protocol are comparable across approaches.
+
+**Dataset and model terms.** StackSample is distributed under **CC-BY-SA 3.0**; respect its attribution requirements. `google/gemma-3-270m` is distributed under **Google's Gemma Terms of Use**. If you fork this repository, preserve the attribution and licensing sections that accompany the dataset and base model.
+
+If you use this repository for academic work, please cite the methods it implements and note that the survey is a methodological reference, not a benchmark leaderboard.
+
+---
+
+## 8. References
 
 If you use this repository for academic work, please cite the methods it implements. Selected references:
 
-```bibtex
-@article{hu2021lora,
-  title={LoRA: Low-Rank Adaptation of Large Language Models},
-  author={Hu, Edward J. and Shen, Yelong and Wallis, Phillip and others},
-  journal={arXiv:2106.09685}, year={2021}}
-
-@article{dettmers2023qlora,
-  title={QLoRA: Efficient Finetuning of Quantized LLMs},
-  author={Dettmers, Tim and Pagnoni, Artidoro and Holtzman, Ari and Zettlemoyer, Luke},
-  journal={arXiv:2305.14314}, year={2023}}
-
-@article{rafailov2023dpo,
-  title={Direct Preference Optimization: Your Language Model is Secretly a Reward Model},
-  author={Rafailov, Rafael and Sharma, Archit and Mitchell, Eric and others},
-  journal={arXiv:2305.18290}, year={2023}}
-
-@article{shao2024deepseekmath,
-  title={DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models},
-  author={Shao, Zhihong and Wang, Peiyi and Zhu, Qihao and others},
-  journal={arXiv:2402.03300}, year={2024}}
-
-@article{ethayarajh2024kto,
-  title={KTO: Model Alignment as Prospect Theoretic Optimization},
-  author={Ethayarajh, Kawin and Xu, Winnie and Muennighoff, Niklas and others},
-  journal={arXiv:2402.01306}, year={2024}}
-
-@article{hong2024orpo,
-  title={ORPO: Monolithic Preference Optimization without Reference Model},
-  author={Hong, Jiwoo and Lee, Noah and Thorne, James},
-  journal={arXiv:2403.07691}, year={2024}}
-
-@article{gu2024minillm,
-  title={MiniLLM: Knowledge Distillation of Large Language Models},
-  author={Gu, Yuxian and Dong, Li and Wei, Furu and Huang, Minlie},
-  journal={arXiv:2306.08543}, year={2024}}
-
-@article{agarwal2024gkd,
-  title={On-Policy Distillation of Language Models: Learning from Self-Generated Mistakes},
-  author={Agarwal, Rishabh and Vieillard, Nino and Zhou, Yongchao and others},
-  journal={arXiv:2306.13649}, year={2024}}
-
-@article{finn2017maml,
-  title={Model-Agnostic Meta-Learning for Fast Adaptation of Deep Networks},
-  author={Finn, Chelsea and Abbeel, Pieter and Levine, Sergey},
-  journal={arXiv:1703.03400}, year={2017}}
-
-@article{nichol2018reptile,
-  title={On First-Order Meta-Learning Algorithms},
-  author={Nichol, Alexander and Achiam, Joshua and Schulman, John},
-  journal={arXiv:1803.02999}, year={2018}}
-
-@article{wu2024loreft,
-  title={ReFT: Representation Finetuning for Language Models},
-  author={Wu, Zhengxuan and Arora, Aryaman and Wang, Zheng and others},
-  journal={arXiv:2404.03592}, year={2024}}
-
-@article{liu2024dora,
-  title={DoRA: Weight-Decomposed Low-Rank Adaptation},
-  author={Liu, Shih-Yang and Wang, Chien-Yi and Yin, Hongxu and others},
-  journal={arXiv:2402.09353}, year={2024}}
-
-@article{kopiczko2024vera,
-  title={VeRA: Vector-based Random Matrix Adaptation},
-  author={Kopiczko, Dawid J. and Blankevoort, Tijmen and Asano, Yuki M.},
-  journal={arXiv:2310.11454}, year={2024}}
-
-@article{zhang2023adalora,
-  title={AdaLoRA: Adaptive Budget Allocation for Parameter-Efficient Fine-Tuning},
-  author={Zhang, Qingru and Chen, Minshuo and Bukharin, Alexander and others},
-  journal={arXiv:2303.10512}, year={2023}}
-```
-
-A full bibliography (60+ entries) is maintained in the research notebook. Additional references relevant to the survey methodology:
-
-1. Ouyang, L., et al. (2022). *Training Language Models to Follow Instructions with Human Feedback.* NeurIPS.
-2. Christiano, P., et al. (2017). *Deep Reinforcement Learning from Human Preferences.* NeurIPS.
-3. Schulman, J., et al. (2017). *Proximal Policy Optimization Algorithms.* arXiv:1707.06347.
-4. Azar, M. G., et al. (2023). *A General Theoretical Paradigm to Understand Learning from Human Preferences (IPO).* arXiv:2310.12036.
-5. Xu, H., et al. (2024). *Contrastive Preference Optimization (CPO).* arXiv:2401.08417.
-6. Munos, R., et al. (2023). *Nash-MD: Nash Learning from Human Feedback.* arXiv:2312.00849.
-7. Ahmadian, A., et al. (2024). *Back to Basics: Revisiting REINFORCE-Style Optimization for Learning from Human Feedback (RLOO).* arXiv:2402.14740.
-8. Papineni, K., et al. (2002). *BLEU: a Method for Automatic Evaluation of Machine Translation.* ACL.
-9. Lin, C.-Y. (2004). *ROUGE: A Package for Automatic Evaluation of Summaries.* ACL Workshop.
-10. Rajbhandari, S., et al. (2020). *ZeRO: Memory Optimizations Toward Training Trillion Parameter Models.* SC20.
-11. Sculley, D., et al. (2015). *Hidden Technical Debt in Machine Learning Systems.* NeurIPS.
-12. Garg, S., et al. (2021). *MLOps: Continuous Delivery and Automation Pipelines in Machine Learning.* arXiv:2105.06417.
-13. Peng, R. D. (2011). *Reproducible Research in Computational Science.* Science.
-14. Stodden, V., et al. (2016). *Enhancing Reproducibility for Computational Methods.* Science.
-15. Rule, A., et al. (2018). *Ten Simple Rules for Reproducible Research in Jupyter Notebooks.* arXiv:1810.08055.
+1. Hu, E. J., Shen, Y., Wallis, P., et al. (2021). *LoRA: Low-Rank Adaptation of Large Language Models.* arXiv:2106.09685.
+2. Dettmers, T., Pagnoni, A., Holtzman, A., & Zettlemoyer, L. (2023). *QLoRA: Efficient Finetuning of Quantized LLMs.* arXiv:2305.14314.
+3. Rafailov, R., Sharma, A., Mitchell, E., et al. (2023). *Direct Preference Optimization: Your Language Model is Secretly a Reward Model.* arXiv:2305.18290.
+4. Christiano, P. F., Leike, J., Brown, T., et al. (2017). *Deep Reinforcement Learning from Human Preferences.* NeurIPS.
+5. Ouyang, L., Wu, J., Jiang, X., et al. (2022). *Training Language Models to Follow Instructions with Human Feedback.* NeurIPS.
+6. Shao, Z., Wang, P., Zhu, Q., et al. (2024). *DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models.* arXiv:2402.03300.
+7. Ethayarajh, K., Xu, W., Muennighoff, N., et al. (2024). *KTO: Model Alignment as Prospect Theoretic Optimization.* arXiv:2402.01306.
+8. Hong, J., Lee, N., & Thorne, J. (2024). *ORPO: Monolithic Preference Optimization without Reference Model.* arXiv:2403.07691.
+9. Azar, M. G., Rowland, M., Piot, B., et al. (2023). *A General Theoretical Paradigm to Understand Learning from Human Preferences (IPO).* arXiv:2310.12036.
+10. Xu, H., Sharaf, A., Chen, Y., et al. (2024). *Contrastive Preference Optimization (CPO).* arXiv:2401.08417.
+11. Schulman, J., et al. (2017). *Proximal Policy Optimization Algorithms.* arXiv:1707.06347.
+12. Papineni, K., et al. (2002). *BLEU: a Method for Automatic Evaluation of Machine Translation.* ACL.
+13. Lin, C.-Y. (2004). *ROUGE: A Package for Automatic Evaluation of Summaries.* ACL Workshop.
+14. Rajbhandari, S., et al. (2020). *ZeRO: Memory Optimizations Toward Training Trillion Parameter Models.* SC20.
+15. Sculley, D., et al. (2015). *Hidden Technical Debt in Machine Learning Systems.* NeurIPS.
+16. Garg, S., et al. (2021). *MLOps: Continuous Delivery and Automation Pipelines in Machine Learning.* arXiv:2105.06417.
+17. Peng, R. D. (2011). *Reproducible Research in Computational Science.* Science.
+18. Stodden, V., et al. (2016). *Enhancing Reproducibility for Computational Methods.* Science.
+19. Rule, A., et al. (2018). *Ten Simple Rules for Reproducible Research in Jupyter Notebooks.* arXiv:1810.08055.
 
 Additional resources referenced by the original project:
 
@@ -983,9 +856,9 @@ Additional resources referenced by the original project:
 
 ---
 
-## 12. License
+## 9. License
 
-MIT License - see `LICENSE` file for details.
+MIT License — see `LICENSE` file for details.
 
 **Acknowledgements**
 
@@ -1000,13 +873,13 @@ Provided for academic and educational research use. If you fork this repository,
 
 ---
 
-## 13. About
+## About
 
 This repository is maintained as a **reproducible academic research artefact** and a **methodological reference** for the LLM post-training design space. It is intended to support:
 
-- **Comparative empirical studies** of fine-tuning, preference-optimisation, reward-modelling, and online-RL algorithms on a common footing.
+- **Comparative empirical studies** of supervised fine-tuning, direct preference optimisation, reward modelling, and GRPO on a common footing.
 - **Educational use** as a working codebase that operationalises the mathematical objectives documented in the Foundations chapter.
-- **Extension** with new methods, new backbones, and new evaluation metrics through the YAML configuration system.
-- **Reproducibility audits** of the surveyed methods, using the pinned dependency stack and the version-detection guards for TRL's breaking renames.
+- **Extension** with new loss variants, new backbones, and new evaluation metrics through the YAML configuration system and the five CLI entry points (`train_sft.py`, `train_dpo.py`, `train_reward.py`, `train_grpo.py`, `evaluate.py`).
+- **Reproducibility audits** of the surveyed approaches, using the pinned dependency stack and the version-detection guards for TRL's breaking renames.
 
 The repository is designed to be forked, extended, and adapted to new domains. It is a **survey as an artefact**: not only a summary of the field, but a working baseline that the field can build on.

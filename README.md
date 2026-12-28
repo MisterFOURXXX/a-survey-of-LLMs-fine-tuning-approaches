@@ -13,13 +13,7 @@
 
 ## Abstract
 
-This repository is a research-grade empirical survey of four core post-training approaches for Large Language Models: **Supervised Fine-Tuning (SFT)**, **Direct Preference Optimization (DPO)**, **Reward Modeling**, and **Group Relative Policy Optimization (GRPO)**. All experiments are conducted on a single small backbone (`google/gemma-3-270m`) driven entirely by YAML configuration files and executed through four dedicated training entry points, followed by a unified evaluation entry point. The only difference between two experiments is a single, version control configuration file. The work is positioned as a **reproducible systems study of the LLM post-training landscape**: rather than proposing a new algorithm, it characterises the mechanics, mathematical objectives, training-time metrics, and post-hoc evaluation behaviour of each approach under a fixed data pipeline and a fixed evaluation protocol. This repository makes four main contributions:
-- A unified wrapper: A lightweight, consistent interface built across transformers, trl, and peft.
-- A methodological reference: Detailed documentation covering the math and training dynamics behind SFT, LoRA/QLoRA, DPO, Reward Modeling, and GRPO.
-- A standardized evaluation protocol: Consistent benchmarking using BLEU, ROUGE-L, Exact Match, and diagnostic length statistics.
-- A reproducible pipeline: End-to-end reproducibility through pinned dependencies, seed control, YAML-driven orchestration, and version-detection guards to handle breaking renames in TRL.
-
-**Keywords:** LLM fine-tuning, supervised fine-tuning, LoRA, QLoRA, DPO, reward modeling, Bradley-Terry, GRPO, preference optimization, reinforcement learning, empirical survey, reproducible ML.
+This repository is a research-grade empirical survey of four core post-training approaches for Large Language Models: **Supervised Fine-Tuning (SFT)**, **Direct Preference Optimization (DPO)**, **Reward Modeling**, and **Group Relative Policy Optimization (GRPO)**. All experiments are conducted on a single small backbone (`google/gemma-3-270m`) driven entirely by YAML configuration files and executed through four dedicated training entry points, followed by a unified evaluation entry point. The only difference between two experiments is a single, version control configuration file. The work is positioned as a **reproducible systems study of the LLM post-training landscape**: rather than proposing a new algorithm, it characterises the mechanics, mathematical objectives, training-time metrics, and post-hoc evaluation behaviour of each approach under a fixed data pipeline and a fixed evaluation protocol.
 
 ---
 
@@ -71,20 +65,17 @@ This repository addresses that problem by **placing all four approaches on a com
 
 The post-training design space is large and fast-moving, spanning supervised fine-tuning, preference optimisation, reward modelling, and online reinforcement learning. Each approach uses different notation, different losses, different diagnostics, and different failure modes, and most published implementations are ad-hoc and not directly comparable. This repository responds by providing a single, reproducible, YAML-driven baseline that makes the design space legible and comparable, so that practitioners and future work can build on a documented common footing rather than on isolated implementations.
 
-### 1.2 Objective and Research Gap
+### 1.2 Objective
 
-The objective is to **characterise the mechanics, training-time metrics, and post-hoc evaluation behaviour of each of the four core fine-tuning approaches under a fixed data pipeline and a fixed evaluation protocol**, and to make the entire survey reproducible on a single consumer GPU.
-
-**Research Gap:** Existing LLM fine-tuning surveys are narrative: they summarise the literature but do not operationalise each method as a runnable, comparable experiment. Practitioners lack a documented, reproducible baseline that places SFT, DPO, Reward Modeling, and GRPO on a common backbone, common dataset, and common evaluation protocol. This repository addresses that gap by shipping each approach as a thin, uniform wrapper driven by a version-controlled YAML file, so that differences between experiments are attributable to the algorithms themselves rather than to divergent implementations or data pipelines.
+The objective is to **characterise the mechanics, training-time metrics, and post-hoc evaluation behaviour of each of the four core fine-tuning approaches under a fixed data pipeline and a fixed evaluation protocol**, and to make the entire survey reproducible on a single consumer GPU. Existing LLM fine-tuning surveys are narrative: they summarise the literature but do not operationalise each method as a runnable, comparable experiment. Practitioners lack a documented, reproducible baseline that places SFT, DPO, Reward Modeling, and GRPO on a common backbone, common dataset, and common evaluation protocol. This repository addresses that gap by shipping each approach as a thin, uniform wrapper driven by a version-controlled YAML file, so that differences between experiments are attributable to the algorithms themselves rather than to divergent implementations or data pipelines.
 
 ### 1.3 Contributions
 
-1. A unified, thin-wrapper implementation across `transformers`, `trl`, and `peft` so that all four approaches are comparable.
-2. A detailed methodological reference (Chapter 2) documenting the mathematical objectives, training dynamics, and failure modes of SFT, LoRA/QLoRA, DPO, Reward Modeling, and GRPO.
-3. A consistent evaluation protocol (Chapter 4) covering both training-time diagnostics and post-hoc generation metrics.
-4. A controlled empirical survey methodology (Chapter 4) that fixes the backbone, dataset, data pipeline, and evaluation protocol across all approaches.
-5. A fully reproducible engineering pipeline: pinned dependencies, seed control, YAML-driven orchestration, and version-detection guards for TRL's breaking renames.
-6. An explicit ethics, licensing, and attribution statement for the dataset, base model, and code.
+This repository makes four main contributions:
+- A unified wrapper: A lightweight, consistent interface built across transformers, trl, and peft.
+- A methodological reference: Detailed documentation covering the math and training dynamics behind SFT, LoRA/QLoRA, DPO, Reward Modeling, and GRPO.
+- A standardized evaluation protocol: Consistent benchmarking using BLEU, ROUGE-L, Exact Match, and diagnostic length statistics.
+- A reproducible pipeline: End-to-end reproducibility through pinned dependencies, seed control, YAML-driven orchestration, and version-detection guards to handle breaking renames in TRL.
 
 ### 1.3.1 Project Overview
 

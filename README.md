@@ -294,21 +294,20 @@ Reward Evaluation. Scores completions using target reward functions — in this 
 
 Normalized Advantage Calculation. Calculates the advantage $\hat{A}_i$ for completion $i$ using its z-score relative to the group mean and standard deviation:
 
-```math
-\hat{A}_i = \frac{r_i - \operatorname{mean}(r_1, \dots, r_G)}{\operatorname{std}(r_1, \dots, r_G)}
-```
+$$
+\hat{A}_i = \frac{r_i - \mathrm{mean}(r_1, \dots, r_G)}{\mathrm{std}(r_1, \dots, r_G)}
+$$
 
 What each term means:
 
 - $\hat{A}_i$: The advantage of the $i$-th generated answer—it tells the model whether that specific answer was better than average (positive number) or worse than average (negative number) compared to the other attempts in the same group.
 - $r_i$: The raw reward score assigned to the $i$-th generated answer.
-- $\operatorname{mean}(r_1, \dots, r_G)$: The average reward score across all $G$ answers generated for that prompt.
-- $\operatorname{std}(r_1, \dots, r_G)$: The standard deviation (spread) of the reward scores in that group, which normalizes the advantage so updates stay stable regardless of whether the raw scores are huge or tiny.
+- $\mathrm{mean}(r_1, \dots, r_G)$: The average reward score across all $G$ answers generated for that prompt.
+- $\mathrm{std}(r_1, \dots, r_G)$: The standard deviation (spread) of the reward scores in that group, which normalizes the advantage so updates stay stable regardless of whether the raw scores are huge or tiny.
 
 Policy Update. The clipped policy-gradient objective drives updates, with a KL-divergence penalty to the reference policy preventing excessive drift. Because no critic network is trained, GRPO halves memory relative to actor-critic RL methods while retaining group-relative variance reduction.
 
-Trainer: the TRL group relative policy optimization trainer.
-Reward Functions: defined in src/training/reward_funcs.py.
+Trainer: the TRL group relative policy optimization trainer. Reward Functions as defined in src/training/reward_funcs.py.
 
 Important TRL 0.14.0 Gotchas. The GRPO configuration object does not accept top_p, max_length (use max_completion_length), or log_completions in this version. reward_funcs is a required positional argument.
 

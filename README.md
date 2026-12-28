@@ -114,13 +114,13 @@ This section gives the conceptual foundation, step-by-step mechanics, and mathem
 
 ### 2.1 Supervised Fine-Tuning (SFT)
 
-Core Concept and Mechanics. SFT adapts a pre-trained base model to follow instructions or imitate a specific target style. It teaches the model how to speak like an assistant, but it does not teach it which response is better when multiple valid answers exist.
+**Core Concept and Mechanics.** SFT adapts a pre-trained base model to follow instructions or imitate a specific target style. It teaches the model how to speak like an assistant, but it does not teach it which response is better when multiple valid answers exist.
 
-Data Preparation. Inputs are formatted into sequences containing a prompt (instruction) $x$ and a completion (target response) $y$. The data pipeline frames StackOverflow questions and answers as Question: …\nAnswer: ….
+**Data Preparation.** Inputs are formatted into sequences containing a prompt (instruction) $x$ and a completion (target response) $y$. The data pipeline frames StackOverflow questions and answers as Question: …\nAnswer: ….
 
-Masked Loss Calculation. The entire sequence passes through the model, but loss is computed only on the target response tokens (labels = -100 on the prompt), ensuring the model is not penalized or rewarded for predicting the user's prompt text.
+**Masked Loss Calculation.** The entire sequence passes through the model, but loss is computed only on the target response tokens (labels = -100 on the prompt), ensuring the model is not penalized or rewarded for predicting the user's prompt text.
 
-Distribution Matching. The model adjusts its parameters $\theta$ to maximize the probability of outputting the exact ground-truth tokens in sequence by minimizing the negative log-likelihood (NLL):
+**Distribution Matching.** The model adjusts its parameters $\theta$ to maximize the probability of outputting the exact ground-truth tokens in sequence by minimizing the negative log-likelihood (NLL):
 
 ```math
 \mathcal{L}_{\text{SFT}}(\theta) = -\sum_{t=1}^{T} \log p_{\theta}(y_t \mid x, y_{\lt t})
@@ -138,17 +138,17 @@ What each term means:
 - $-\log(\cdot)$: Turns a probability into a penalty—if the model is very confident in the right word (probability close to 1), the penalty is close to 0; if it guesses wrong (probability close to 0), the penalty becomes huge.
 - $\sum_{t=1}^{T}$: Adds up those penalties across every token in the answer.
 
-Training Dynamics. Early steps reduce loss on high-frequency tokens (punctuation, common phrases) before adapting to task-specific lexical patterns. Because the loss is token-level cross-entropy, loss and eval_loss are directly interpretable as average negative log-likelihood per token; a gap between them indicates overfitting.
+**Training Dynamics.** Early steps reduce loss on high-frequency tokens (punctuation, common phrases) before adapting to task-specific lexical patterns. Because the loss is token-level cross-entropy, loss and eval_loss are directly interpretable as average negative log-likelihood per token; a gap between them indicates overfitting.
 
-Trainer: the TRL supervised fine-tuning trainer.
+**Trainer:** the TRL supervised fine-tuning trainer.
 
 ### 2.2 LoRA and QLoRA — Parameter-Efficient SFT
 
-Core Concept and Mechanics. LoRA is the parameter-efficient adapter mechanism used to run SFT on a consumer GPU. Instead of updating all parameters in a high-dimensional weight matrix $W_0 \in \mathbb{R}^{d \times k}$ during training, LoRA freezes $W_0$ and tracks updates through a low-rank decomposition $\Delta W = BA$, where $B \in \mathbb{R}^{d \times r}$, $A \in \mathbb{R}^{r \times k}$, and rank $r \ll \min(d, k)$.
+**Core Concept and Mechanics.** LoRA is the parameter-efficient adapter mechanism used to run SFT on a consumer GPU. Instead of updating all parameters in a high-dimensional weight matrix $W_0 \in \mathbb{R}^{d \times k}$ during training, LoRA freezes $W_0$ and tracks updates through a low-rank decomposition $\Delta W = BA$, where $B \in \mathbb{R}^{d \times r}$, $A \in \mathbb{R}^{r \times k}$, and rank $r \ll \min(d, k)$.
 
-Matrix Decomposition. Setting a low rank (e.g., $r = 8$, $\alpha = 32$) on a $4096 \times 4096$ matrix reduces trainable parameters from roughly 16 million down to roughly 65,000. Because intrinsic fine-tuning dimensionality is low, this gets within 1–2% of full fine-tuning performance using 0.5–2% of the parameters.
+**Matrix Decomposition.** Setting a low rank (e.g., $r = 8$, $\alpha = 32$) on a $4096 \times 4096$ matrix reduces trainable parameters from roughly 16 million down to roughly 65,000. Because intrinsic fine-tuning dimensionality is low, this gets within 1–2% of full fine-tuning performance using 0.5–2% of the parameters.
 
-Parallel Forward Pass. Input vectors flow through the frozen base weights and the low-rank adapter path simultaneously:
+**Parallel Forward Pass.** Input vectors flow through the frozen base weights and the low-rank adapter path simultaneously:
 
 ```math
 h = W_0 x + \frac{\alpha}{r} BAx
@@ -164,26 +164,26 @@ What each term means:
 - $\alpha$: A constant scaling hyperparameter that controls how strongly the LoRA adapter's update influences the final output.
 - $\frac{\alpha}{r}$: A scaling factor that keeps the magnitude of the updates stable even if you decide to change the rank $r$.
 
-Zero-Inference Overhead. Upon completion, $BA$ can be permanently merged back into $W_0$, eliminating runtime latency.
+**Zero-Inference Overhead.** Upon completion, $BA$ can be permanently merged back into $W_0$, eliminating runtime latency.
 
-QLoRA 4-bit Quantization. QLoRA compresses the frozen base model into 4-bit precision while maintaining trainable LoRA adapters in higher-precision 16-bit format:
+**QLoRA 4-bit Quantization.** QLoRA compresses the frozen base model into 4-bit precision while maintaining trainable LoRA adapters in higher-precision 16-bit format:
 
 - NormalFloat4 (NF4) Quantization: Maps parameters to 4-bit bins based on standard normal distribution quantiles, which is information-optimal for normally distributed neural network weights.
 - Double Quantization: Quantizes the quantization scale factors themselves to save additional memory.
 - On-the-Fly Dequantization: During the forward pass, 4-bit base weights are temporarily dequantized into 16-bit Brain Floating Point (BF16) format to compute activations with incoming vectors, added to the 16-bit LoRA adapter outputs, and immediately discarded from VRAM.
 - Memory Savings: For a 7B parameter model, QLoRA drops training VRAM requirements from roughly 80 GB down to roughly 10 GB with no measurable quality loss.
 
-Trainer: the PEFT adapter wrapper together with the TRL supervised fine-tuning trainer.
+**Trainer:** the PEFT adapter wrapper together with the TRL supervised fine-tuning trainer.
 
 ### 2.3 Direct Preference Optimization (DPO)
 
-Core Concept and Mechanics. DPO aligns models with human preferences using paired comparison data (prompt $x$ with preferred completion $y_w$ and rejected completion $y_l$) without requiring a separate reward model or RL loop.
+**Core Concept and Mechanics.** DPO aligns models with human preferences using paired comparison data (prompt $x$ with preferred completion $y_w$ and rejected completion $y_l$) without requiring a separate reward model or RL loop.
 
-Data Preparation. The data pipeline constructs preference triples from StackOverflow answers to the same question, taking the highest-scoring answer as the chosen completion and the lowest-scoring answer as the rejected completion.
+**Data Preparation.** The data pipeline constructs preference triples from StackOverflow answers to the same question, taking the highest-scoring answer as the chosen completion and the lowest-scoring answer as the rejected completion.
 
-Implicit Reward Modeling. DPO reparameterizes the RLHF reward as a log-ratio of probability outputs relative to a frozen reference model $\pi_{\text{ref}}$.
+**Implicit Reward Modeling.** DPO reparameterizes the RLHF reward as a log-ratio of probability outputs relative to a frozen reference model $\pi_{\text{ref}}$.
 
-Direct Optimization. Both completions pass through the active policy $\pi_{\theta}$ and frozen reference policy $\pi_{\text{ref}}$ simultaneously to compute log-likelihood ratios under the following objective:
+**Direct Optimization.** Both completions pass through the active policy $\pi_{\theta}$ and frozen reference policy $\pi_{\text{ref}}$ simultaneously to compute log-likelihood ratios under the following objective:
 
 ```math
 \mathcal{L}_{\text{DPO}}(\pi_{\theta}; \pi_{\text{ref}}) = -\mathbb{E}_{(x, y_w, y_l) \sim \mathcal{D}} \left[ \log \sigma \left( \beta \log \frac{\pi_{\theta}(y_w \mid x)}{\pi_{\text{ref}}(y_w \mid x)} - \beta \log \frac{\pi_{\theta}(y_l \mid x)}{\pi_{\text{ref}}(y_l \mid x)} \right) \right]
@@ -200,9 +200,9 @@ What each term means:
 - $\beta$: A "leash" parameter that controls how far the trained model is allowed to drift away from the reference model.
 - $\sigma(\cdot)$: The sigmoid function, which squashes any number into a probability between 0 and 1. Inside the log-sigmoid, the formula compares the score boost of the winning answer against the losing answer.
 
-Log-Ratio Penalties. The scaling parameter $\beta$ controls how far the active policy $\pi_{\theta}$ is allowed to drift from $\pi_{\text{ref}}$, preventing mode collapse or language degradation. The difference between the chosen and rejected implicit rewards is the preference margin that the loss maximizes.
+**Log-Ratio Penalties.** The scaling parameter $\beta$ controls how far the active policy $\pi_{\theta}$ is allowed to drift from $\pi_{\text{ref}}$, preventing mode collapse or language degradation. The difference between the chosen and rejected implicit rewards is the preference margin that the loss maximizes.
 
-Loss Variants. The DPO trainer supports selectable preference loss variants:
+**Loss Variants.** The DPO trainer supports selectable preference loss variants:
 
 - IPO (Identity Preference Optimization): Prevents the "logit collapse" of standard DPO — where the probability gap between preferred and rejected completions is driven infinitely high, causing overconfidence — by replacing DPO's log-sigmoid loss with a regularized squared loss targeting a fixed margin.
 - ORPO (Odds-Ratio Preference Optimization): Merges supervised fine-tuning and preference alignment into a single training step directly on a base model, eliminating the need for a frozen reference model and reducing VRAM usage by roughly 50% compared to DPO. Adds an odds-ratio penalty on the rejected response directly to the standard SFT negative log-likelihood loss:
@@ -239,17 +239,17 @@ What each term means:
 - $\mathcal{L}_{\text{BC}}$: A behavior-cloning regularizer (essentially SFT loss on the chosen answers) that keeps the model anchored to high-quality text generation.
 - $\alpha$: A weight controlling how strongly the behavior-cloning anchor is applied.
 
-Trainer: the TRL direct preference optimization trainer using the sigmoid loss variant by default.
+**Trainer:** the TRL direct preference optimization trainer using the sigmoid loss variant by default.
 
 ### 2.4 Reward Modeling — Bradley-Terry and Plackett-Luce
 
-Core Concept and Mechanics. Reward modeling trains a dedicated evaluator model to assign a single scalar score to any prompt-response pair, reflecting human approval. It acts as an automated "judge" for downstream reinforcement learning steps such as GRPO.
+**Core Concept and Mechanics.** Reward modeling trains a dedicated evaluator model to assign a single scalar score to any prompt-response pair, reflecting human approval. It acts as an automated "judge" for downstream reinforcement learning steps such as GRPO.
 
-Data Preparation. The data pipeline constructs preference pairs from StackOverflow answers to the same question, framing the task as predicting which answer has the higher human score.
+**Data Preparation.** The data pipeline constructs preference pairs from StackOverflow answers to the same question, framing the task as predicting which answer has the higher human score.
 
-Architecture. Uses a standard base language model fitted with a single-scalar output head (AutoModelForSequenceClassification(num_labels=1)), so that the final hidden state is projected to one scalar reward per prompt-response sequence.
+**Architecture.** Uses a standard base language model fitted with a single-scalar output head (AutoModelForSequenceClassification(num_labels=1)), so that the final hidden state is projected to one scalar reward per prompt-response sequence.
 
-Bradley-Terry Preference Probability. Predicts the probability that response $y_w$ is preferred over $y_l$ given prompt $x$:
+**Bradley-Terry Preference Probability.** Predicts the probability that response $y_w$ is preferred over $y_l$ given prompt $x$:
 
 ```math
 P(y_w \succ y_l \mid x) = \sigma\bigl(r_{\theta}(x, y_w) - r_{\theta}(x, y_l)\bigr)
@@ -261,9 +261,9 @@ What each term means:
 - $r_{\theta}(x, y_w)$ and $r_{\theta}(x, y_l)$: The single numerical "quality scores" that the reward model assigns to the winning and losing answers, respectively.
 - $\sigma(\cdot)$: The sigmoid function, which turns the score difference into a probability between 0 and 1. If the winning answer scores much higher than the losing answer, the probability approaches 1.
 
-Objective. Trained by minimizing $-\log P(y_w \succ y_l \mid x)$, which is equivalent to a binary cross-entropy loss over the difference of scalar scores. Because the difference is invariant to a constant offset, the reward is identifiable only up to an additive shift, which is why mean_reward is monitored.
+**Objective.** Trained by minimizing $-\log P(y_w \succ y_l \mid x)$, which is equivalent to a binary cross-entropy loss over the difference of scalar scores. Because the difference is invariant to a constant offset, the reward is identifiable only up to an additive shift, which is why mean_reward is monitored.
 
-Plackett-Luce Extension. Generalizes Bradley-Terry pairwise preference modeling to evaluate ranked lists of $K$ candidate outputs ($y_1 \succ y_2 \succ \cdots \succ y_K$) generated for a single prompt. It evaluates multi-response rankings by computing softmax probabilities over candidate scores sequentially:
+**Plackett-Luce Extension.** Generalizes Bradley-Terry pairwise preference modeling to evaluate ranked lists of $K$ candidate outputs ($y_1 \succ y_2 \succ \cdots \succ y_K$) generated for a single prompt. It evaluates multi-response rankings by computing softmax probabilities over candidate scores sequentially:
 
 ```math
 P(\text{rank}) = \prod_{k=1}^{K} \frac{\exp\bigl(r_{\theta}(x, y_k)\bigr)}{\sum_{j \ge k} \exp\bigl(r_{\theta}(x, y_j)\bigr)}
@@ -280,19 +280,19 @@ What each term means:
 
 This increases sample efficiency by capturing richer human feedback structure per annotation batch.
 
-Trainer: the TRL reward trainer.
+**Trainer:** the TRL reward trainer.
 
 ### 2.5 Group Relative Policy Optimization (GRPO)
 
 Core Concept and Mechanics. GRPO is an online reinforcement learning algorithm (popularized by DeepSeek-R1) that eliminates the secondary memory-heavy critic/value model by calculating baselines directly from a group of candidate outputs sampled for the same prompt.
 
-Data Preparation. The data pipeline frames StackOverflow questions as prompts with reference answers, so reward functions can score generated completions for format, length, and non-repetition.
+**Data Preparation.** The data pipeline frames StackOverflow questions as prompts with reference answers, so reward functions can score generated completions for format, length, and non-repetition.
 
-Group Sampling. For each prompt $x$, samples $G$ candidate completions.
+**Group Sampling.** For each prompt $x$, samples $G$ candidate completions.
 
-Reward Evaluation. Scores completions using target reward functions — in this repository, length, format, and no-repetition reward functions defined in src/training/reward_funcs.py — or an external reward model.
+**Reward Evaluation.** Scores completions using target reward functions — in this repository, length, format, and no-repetition reward functions defined in src/training/reward_funcs.py — or an external reward model.
 
-Normalized Advantage Calculation. Calculates the advantage $\hat{A}_i$ for completion $i$ using its z-score relative to the group mean and standard deviation:
+**Normalized Advantage Calculation.** Calculates the advantage $\hat{A}_i$ for completion $i$ using its z-score relative to the group mean and standard deviation:
 
 $$
 \hat{A}_i = \frac{r_i - \mathrm{mean}(r_1, \dots, r_G)}{\mathrm{std}(r_1, \dots, r_G)}
